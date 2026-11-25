@@ -1,0 +1,21 @@
+# Complete list, installed with --no-deps to keep it small. PyAV and huggingface_hub are left out on purpose (see paths.slim).
+faster-whisper==1.2.1
+ctranslate2==4.9.1
+tokenizers==0.23.3
+onnxruntime==1.32.0
+numpy==2.4.6
+PyYAML==6.0.4
+tqdm==4.70.1
+flatbuffers==25.12.19
+protobuf==7.36.2
+packaging==26.4
+setuptools==65.5.0
+starlette==1.10.0
+uvicorn==0.54.0
+python-multipart==0.0.34
+h11==0.16.0
+anyio==4.16.0
+idna==3.20
+click==8.5.1
+colorama==0.4.6
+typing_extensions==4.16.0

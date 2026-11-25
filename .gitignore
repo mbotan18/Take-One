@@ -1,0 +1,12 @@
+# Recordings, reports and research are private
+data/
+
+models/
+static/vendor/
+.venv/
+build/
+dist/
+__pycache__/
+*.part
+.claude/launch.json
+.claude/settings.local.json

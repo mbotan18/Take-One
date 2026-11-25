@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Take One</title>
+<meta name="description" content="Practise recorded interviews. Private, on your own computer.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23F7F5F0'/><circle cx='8' cy='8' r='6' fill='none' stroke='%231C1B19' stroke-width='1.5'/><circle cx='8' cy='8' r='3' fill='%23C85A32'/></svg>">
+<link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="desk">
+
+<header class="bar">
+  <button id="home" class="mark">Take One</button>
+  <span class="mono quiet">Runs on this computer. Recordings never leave it.</span>
+</header>
+
+<main id="desk" class="view grid">
+  <section class="lead">
+    <h1>What are you answering?</h1>
+    <form id="form" autocomplete="off">
+      <label class="sr" for="text">Interview question</label>
+      <textarea id="text" name="text" rows="3" required maxlength="6000" placeholder="Type a question, or paste a whole list"></textarea>
+      <p id="reads" class="mono reads" aria-live="polite">Any company. Any question type.</p>
+      <div class="fields">
+        <label><span class="mono">Company</span><input name="company" maxlength="80" list="companies" placeholder="Optional"><datalist id="companies"></datalist></label>
+        <label><span class="mono">Role</span><input name="role" maxlength="120" placeholder="Optional"></label>
+      </div>
+      <button type="button" class="link" data-drawer="options" aria-expanded="false">Options <i>&#8600;</i></button>
+      <div class="drawer" id="options"><div>
+        <div class="fields three">
+          <label><span class="mono">Question type</span><select name="kind"><option value="">Detect for me</option></select></label>
+          <label><span class="mono">Competency</span><select name="competency"><option value="">Detect for me</option></select></label>
+          <label><span class="mono">Think, seconds</span><input name="think" type="number" min="0" max="300" value="30"></label>
+          <label><span class="mono">Answer, seconds</span><input name="limit" type="number" min="15" max="600" value="90"></label>
+        </div>
+        <div class="checks">
+          <label><input type="checkbox" id="usecam" checked> Camera and eye tracking</label>
+          <label><input type="checkbox" id="showplan" checked> Answer outline while thinking</label>
+          <label><input type="checkbox" id="reticleon" checked> Eye-line guide</label>
+        </div>
+        <p class="addon"><span>Vocal emotion reading</span> <button type="button" id="emotion" class="link"></button>
+          <small id="emotionnote" class="quiet">Optional 610 MB download from its authors. Non-commercial use only.</small></p>
+      </div></div>
+      <div class="go">
+        <button type="submit" class="shutter" aria-label="Enter the green room"><span class="led"></span><span class="cap"></span></button>
+        <div><strong>Enter the green room</strong><span class="quiet">Check your camera and mic, then record.</span></div>
+        <button type="button" id="saveq" class="link">Save for later <i>&#8599;</i></button>
+      </div>
+    </form>
+  </section>
+
+  <aside class="index" aria-label="Questions and takes">
+    <div class="head"><h2 id="qtitle">Saved questions</h2><label class="mono" id="filterbox" hidden>Show <select id="filter"></select></label></div>
+    <div id="questions" class="rows"></div>
+    <div class="head"><h2>Past takes</h2><span class="mono" id="sortbox" hidden>Sort <button class="link" data-sort="new">newest</button> <button class="link" data-sort="top">best</button></span></div>
+    <div id="attempts" class="rows"></div>
+  </aside>
+</main>
+
+<main id="studio" class="view" hidden data-phase="room">
+  <div id="reticle" aria-hidden="true"><span class="mono">Lens</span></div>
+  <div id="dot" hidden></div>
+  <p id="stageq" class="stageq"></p>
+  <div class="set">
+    <div class="frame">
+      <video id="live" autoplay muted playsinline></video>
+      <span class="tally" aria-hidden="true"></span>
+      <span id="phase" class="mono phase" role="status"></span>
+      <span class="noeye mono">Sound only</span>
+    </div>
+    <div class="console chrome">
+      <div id="notes" class="notes"></div>
+      <div id="plan" class="plan" hidden></div>
+    </div>
+  </div>
+  <div class="deck">
+    <button id="shutter" class="shutter" aria-label="Start"><span class="led"></span><span class="cap"></span></button>
+    <div class="clockbox"><span id="clock" class="clock"></span><span id="hint" class="quiet"></span></div>
+    <div class="gauges">
+      <div id="vu" class="vu" aria-hidden="true"></div>
+      <svg id="tape" class="tape" height="26" aria-hidden="true"></svg>
+    </div>
+    <div class="chrome side">
+      <button id="hide" class="link">Hide my video</button>
+      <button id="recal" class="link">Reset eye line</button>
+      <button id="cancel" class="link">Leave</button>
+    </div>
+  </div>
+</main>
+
+<main id="work" class="view" hidden><div class="develop"><div class="reel" aria-hidden="true"></div><h1>Developing your take.</h1>
+  <p class="quiet">Listening for words, pauses and tone. Usually quicker than the answer itself.</p></div></main>
+
+<main id="review" class="view" hidden></main>
+
+<div id="tip" class="tip mono" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
