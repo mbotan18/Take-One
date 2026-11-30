@@ -1,7 +1,7 @@
-"""Question types: how to recognise each one, what a good answer contains, and what Claude should look for.
+"""Question types: how to recognise each one, what a good answer contains, and what a reviewer should look for.
 
 Each element is (name, words that suggest it was covered, prompt shown to the speaker). The word patterns only say
-whether something was mentioned. Whether it was any good is Claude's job, using `strong` and `weak`.
+whether something was mentioned. Whether it was any good is the reviewer's job, using `strong` and `weak`.
 """
 import re
 

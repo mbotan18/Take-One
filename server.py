@@ -23,6 +23,7 @@ import analyze
 import frameworks
 import paths
 import results
+import reviews
 import setup_models
 import store
 
@@ -123,7 +124,20 @@ async def attempt(req):
         raise HTTPException(404, "No report for this take.")
     q = rep["question"]
     return JSONResponse({"id": d.name, "report": rep, "review": rv, "summary": results.summary(rep, rv),
-                         "markdown": store.markdown(d.name), "outline": frameworks.outline(q["kind"], q["text"])})
+                         "request": reviews.request(d.name), "outline": frameworks.outline(q["kind"], q["text"])})
+
+
+async def review(req):
+    d, b = folder(req), await body(req)
+    if not (d / "report.json").exists():
+        raise HTTPException(404, "No report for this take.")
+    try:
+        rv = reviews.read(b.get("text"), d.name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    rv["by"] = b["by"] if b.get("by") in reviews.CHATS else "AI chat"
+    store.save(d / "review.json", rv)
+    return JSONResponse({"ok": True})
 
 
 async def media(req):
@@ -167,7 +181,7 @@ class SameOrigin:
 app = Starlette(routes=[
     Route("/api/state", state), Route("/api/questions", questions, methods=["POST", "DELETE"]),
     Route("/api/outline", outline, methods=["POST"]), Route("/api/analyze", take, methods=["POST"]),
-    Route("/api/attempts/{aid}", attempt, methods=["GET", "DELETE"]), Route("/media/{aid}", media),
+    Route("/api/attempts/{aid}", attempt, methods=["GET", "DELETE"]), Route("/api/attempts/{aid}/review", review, methods=["POST"]), Route("/media/{aid}", media),
     Route("/api/emotion", emotion, methods=["GET", "POST"]),
     Mount("/", StaticFiles(directory=paths.RES / "static", html=True)),
 ], middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"]), Middleware(SameOrigin)],

@@ -1,4 +1,4 @@
-"""Turns a report (and Claude's review, if there is one) into what the results page shows, most important first.
+"""Turns a report (and the AI review, if there is one) into what the results page shows, most important first.
 
 Order: what was said, then how it was said, then how it looked. HireVue states that its AI scores only the words, and
 delivery counts when a person watches. Within each group, rows run from most to least influential on the score.
@@ -47,7 +47,7 @@ def ranked(rep, rv=None):
     s, sp, pr, fc, em = (rep[k] for k in ("scores", "speech", "prose", "face", "emotion"))
     W, D = s["prose_parts"], s["delivery_parts"]
     n = lambda c, one, many=None: f"{c} {one if c == 1 else many or one + 's'}"
-    said = [("Content", rv["content_score"] if rv else None, "Claude's review" if rv else "Not reviewed yet")]
+    said = [("Content", rv["content_score"] if rv else None, f"Marked by {rv.get('by', 'Claude')}" if rv else "Not marked yet")]
     for c in (rv or {}).get("competencies", []):
         said.append((c["name"], c["level"] * 20, f"Level {c['level']} of 5"))
     if rv and rv.get("parts"):

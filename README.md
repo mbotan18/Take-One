@@ -28,15 +28,21 @@ Most important first. HireVue says its AI scores only the words; people also not
 It knows past-experience, situational, technical, unfamiliar-task, risk and ethics, opinion, market, why this firm, why this
 role, why you, about you, case and pitch questions. It works for any company. Paste a list to save many at once.
 
-## Marking with Claude
+## Marking with AI
 
-The scores above cannot tell a good answer from a fluent one. Claude can.
+The scores above cannot tell a good answer from a fluent one. An AI can, and the free ChatGPT, Gemini or Claude is enough.
+No key and no setup:
 
-- **Claude Code:** open the Take One folder and say "Review my latest answer" or "Research Acme for my interview". Claude marks
-  the content, checks company and market claims against sources, and the review appears in the app.
-- **Any other AI:** press "Copy for any AI chat" on a result.
+1. On a result, press ChatGPT, Gemini or Claude. The take is copied as one short page and the chat opens.
+2. Paste and send.
+3. Copy the whole reply and press Ctrl V back in Take One. The marks, fixes and checked claims fill in.
 
-Only the text you choose to have reviewed is shared.
+Or save the page as a `.md` file and attach it. If you use Claude Code, open the Take One folder and say "Review my latest
+answer" or "Research Acme for my interview".
+
+Only the question, your words and any saved company notes are in that page. Your video, voice and delivery scores are not.
+The chat's own privacy rules apply to what you paste. Open a source before you rely on it, because chats can cite pages that
+do not say what they claim.
 
 ## Good to know
 
