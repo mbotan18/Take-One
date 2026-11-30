@@ -1,0 +1,26 @@
+Take One helps you practise one-way video interviews: the kind where a question appears, a timer runs, and you answer to the camera with no one on the other side.
+
+Type or paste a question, take your thinking time, and record your answer with the front camera. The question sits at the top of the screen, next to the lens, so reading it keeps your eyes in the right place. When you finish, Take One shows the three things to fix first.
+
+WHAT IT LOOKS AT
+• What you said: whether you covered what that kind of question needs, specifics, clarity and length.
+• How you said it: ums and ahs, long or mid-sentence pauses, tone and pace.
+• How you looked: eyes on the lens, signs of reading, expression.
+
+It knows 14 kinds of question, including past experience, situational, technical, risk and ethics, market, why this firm, why you, case and pitch. It works for any company. Paste a whole list of questions to save them at once.
+
+YOUR RECORDINGS STAY ON YOUR PHONE
+• Speech recognition and scoring run on the phone itself.
+• The app has no internet permission, so it cannot send anything anywhere.
+• No account, no ads, no analytics, no tracking.
+• Takes are left out of cloud backups. Delete a take in the app, or uninstall to delete everything.
+
+MARKING WITH AN AI CHAT, IF YOU WANT
+Scores alone cannot tell a good answer from a fluent one. A free AI chat can. On a result, press ChatGPT, Gemini or Claude: Take One copies a short text page with the question and your words, and opens that chat in your browser. Paste it and send, copy the reply, then press Paste reply. The marks, fixes and checked claims fill in. Only the text you paste yourself is sent, under that chat's own privacy rules. Your video, voice and delivery scores never are.
+
+GOOD TO KNOW
+• These are practice scores with hand-set thresholds, not any employer's.
+• Speech recognition is English only, and can mishear names and figures.
+• Working out the words of a long answer takes a little while on a phone.
+• Take One is free and open source under the MIT licence. It is independent and not affiliated with any interview platform or employer.
+• There is also a Windows version, on the project's GitHub page.

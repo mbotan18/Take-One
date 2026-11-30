@@ -2,20 +2,27 @@
 
 Practise recorded video interviews. Answer a question on camera, then see the three things to fix first.
 
-Everything runs on your own computer. Your recordings never leave it.
+Everything runs on your own computer or phone. Your recordings never leave it.
 
 ![Results page](docs/review.png)
 
 ## Get it
 
+**Android:** get Take One from Google Play, or download `TakeOne-<version>-android.apk` from [Releases](../../releases) and
+open it on your phone. Use one source or the other: an APK from GitHub cannot update the Play version, or the reverse.
+The app works offline and has no internet permission. Speech recognition runs on the phone, so a long answer takes a
+little while to analyse. Android 8 or later with an up-to-date Android System WebView.
+
 **Windows:** download `TakeOne-windows.zip` from [Releases](../../releases), unzip it, and double-click `TakeOne.exe`.
 Nothing to install. It opens in your browser and works offline. Windows may warn that the app is from an unknown
-publisher, because it is not signed: choose More info, then Run anyway.
+publisher, because it is not signed: choose More info, then Run anyway. Use a recent Chrome or Edge.
 
 **Mac, Linux, or from source:** you need Python 3.10 to 3.13. Download this repository, then run `./start.sh`, or
 `start.bat` on Windows. The first run downloads about 160 MB of models. Mac and Linux have not been tested yet.
 
-Use a recent Chrome or Edge.
+**Building the apps:** `build.ps1` makes the Windows zip. For Android, run `python setup_models.py --phone` once,
+then `./gradlew bundleRelease assembleRelease` in `android/`. `python android/serve.py` previews the phone app in a desktop
+browser. [play/README.md](play/README.md) covers signing and publishing. The version number is in `VERSION`.
 
 ## What it looks at
 
@@ -37,7 +44,7 @@ No key and no setup:
 2. Paste and send.
 3. Copy the whole reply and press Ctrl V back in Take One. The marks, fixes and checked claims fill in.
 
-Or save the page as a `.md` file and attach it. If you use Claude Code, open the Take One folder and say "Review my latest
+Or save the page as a `.md` file and attach it. On Android, press Paste reply instead of Ctrl V. If you use Claude Code, open the Take One folder and say "Review my latest
 answer" or "Research Acme for my interview".
 
 Only the question, your words and any saved company notes are in that page. Your video, voice and delivery scores are not.
@@ -50,7 +57,11 @@ do not say what they claim.
 - Eye contact is measured against a quick calibration. A narrow teleprompter right beside the lens is not caught.
 - Speech recognition is English only, and can mishear names and figures.
 - Vocal emotion is an optional 610 MB add-on under Options. Its licence allows non-commercial use only.
-- Your takes are in the `data` folder. Delete the folder to delete them.
+- On a computer your takes are in the `data` folder. Delete the folder to delete them. On Android, delete a take from
+  its results page, or uninstall the app.
+- The Android app has no vocal emotion add-on, and its speech recognition picks the likeliest words one at a time, so its
+  punctuation, and with it which pauses count as mid-sentence, can differ a little from the desktop's.
+- [Privacy policy](PRIVACY.md).
 
 ## What it is based on
 

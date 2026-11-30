@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Play feature graphic, 1024 x 500. Render with play/render.py. -->
+<html><head><meta charset="utf-8"><style>
+@font-face { font-family: "Instrument Serif"; src: url(../../../static/fonts/instrument-serif.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; src: url(../../../static/fonts/jetbrains-mono.woff2) format("woff2"); font-weight: 100 800; }
+html, body { margin: 0; width: 1024px; height: 500px; overflow: hidden; background: #F7F5F0; color: #1C1B19; }
+.grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(12, 1fr); }
+.grid i { border-right: 1px solid #E2DED5; }
+.rule { position: absolute; left: 0; right: 0; top: 112px; border-top: 1px solid #1C1B19; }
+.rule.b { top: 404px; border-color: #D6D3CC; }
+h1 { position: absolute; left: 86px; top: 128px; margin: 0; font: 400 132px/1 "Instrument Serif", Georgia, serif; letter-spacing: -0.03em; }
+p { position: absolute; left: 90px; top: 300px; margin: 0; font: 400 21px/1.45 "JetBrains Mono", monospace; color: #5F5B53; max-width: 640px; }
+.top { position: absolute; left: 90px; top: 74px; font: 400 15px "JetBrains Mono", monospace; color: #5F5B53; }
+svg { position: absolute; right: 108px; top: 132px; }
+</style></head><body>
+<div class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="rule"></div><div class="rule b"></div>
+<span class="top">Practice for recorded video interviews</span>
+<h1>Take One</h1>
+<p>Answer on camera. See the three things to fix first. Everything stays on your phone.</p>
+<svg width="236" height="236" viewBox="0 0 236 236">
+  <circle cx="118" cy="118" r="96" fill="none" stroke="#1C1B19" stroke-width="20"/>
+  <circle cx="118" cy="118" r="46" fill="#C85A32"/>
+</svg>
+</body></html>

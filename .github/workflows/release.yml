@@ -1,0 +1,128 @@
+# Builds the release files: the Windows zip, and the Android APK (for GitHub) and AAB (for Google Play).
+# Push a tag such as v1.0.0 (it must match VERSION) to get a draft GitHub release with the zip and the APK attached.
+# Run it by hand from the Actions tab to just build and download the files.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$v" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION ($v)"; exit 1
+          fi
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          python -m pip install --disable-pip-version-check --no-deps -r requirements.txt
+          python -m pip install --disable-pip-version-check pyinstaller==6.22.3
+      - name: Fetch face tracking files
+        run: python setup_models.py
+      - name: Make the int8 speech model
+        shell: pwsh
+        # The same small model the local builds use. If converting fails, the build keeps the larger float16 model.
+        run: |
+          try {
+            python -m venv conv
+            conv\Scripts\python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==4.46.3 torch==2.5.1 --extra-index-url https://download.pytorch.org/whl/cpu
+            if ($LASTEXITCODE) { throw "pip failed" }
+            conv\Scripts\ct2-transformers-converter --model openai/whisper-base.en --output_dir models\whisper-int8 --quantization int8 --copy_files tokenizer.json preprocessor_config.json
+            if ($LASTEXITCODE) { throw "conversion failed" }
+            "MODEL=models\whisper-int8" >> $env:GITHUB_ENV
+          } catch {
+            "::warning::int8 conversion failed ($_), so the zip has the larger float16 model"
+            "MODEL=models\whisper-base.en" >> $env:GITHUB_ENV
+          }
+          exit 0
+      - name: Build
+        shell: pwsh
+        run: ./build.ps1 -Python python -Model $env:MODEL
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/TakeOne-windows.zip
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Fetch the phone engine
+        run: python setup_models.py --phone
+      - name: Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Upload key
+        env:
+          KEY: ${{ secrets.TAKEONE_UPLOAD_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "$KEY" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "TAKEONE_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No TAKEONE_UPLOAD_KEY secret, so the APK and AAB are signed with a throwaway debug key"
+            echo "SIGNED=0" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        working-directory: android
+        env:
+          TAKEONE_STORE_PASSWORD: ${{ secrets.TAKEONE_STORE_PASSWORD }}
+          TAKEONE_KEY_ALIAS: ${{ secrets.TAKEONE_KEY_ALIAS }}
+          TAKEONE_KEY_PASSWORD: ${{ secrets.TAKEONE_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon bundleRelease assembleRelease
+      - name: Name the files
+        run: |
+          v=${{ needs.version.outputs.version }}; tag=$([ "$SIGNED" = 1 ] && echo "" || echo "-debug-signed")
+          mkdir out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/TakeOne-$v-android$tag.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/TakeOne-$v-play$tag.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [version, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The AAB is for Google Play only, so it stays a workflow artifact and is not attached here.
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Take One ${{ needs.version.outputs.version }}" \
+            --notes "Windows: download TakeOne-windows.zip, unzip it and run TakeOne.exe. Android: install the APK, or get Take One from Google Play." \
+            windows/TakeOne-windows.zip android/*.apk
