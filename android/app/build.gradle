@@ -54,13 +54,18 @@ android {
     }
 
     sourceSets.main.assets.srcDirs += layout.buildDirectory.dir("www").get().asFile
+    // The default also skips folders starting with "_", which would drop the debug-only test folder.
+    androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~"
 }
 
 // The page: static/ as the desktop serves it, plus the Python the phone engine runs and the engine files from
 // `python setup_models.py --phone`.
 def engine = new File(repo, "static/vendor/engine/models/whisper-base.en/onnx/encoder_model_quantized.onnx")
+// Debug builds also carry static/_t/ (local test rigs, never committed) for on-device tests.
+def names = gradle.startParameter.taskNames
+def debugOnly = !names.isEmpty() && names.every { it.toLowerCase().contains("debug") }
 tasks.register("www", Sync) {
-    from(new File(repo, "static")) { exclude "_t/**" }
+    from(new File(repo, "static")) { if (!debugOnly) exclude "_t/**" }
     from(repo) {
         include "paths.py", "voice.py", "frameworks.py", "results.py", "store.py", "reviews.py", "analyze.py", "service.py"
         into "py"

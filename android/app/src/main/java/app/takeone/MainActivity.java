@@ -6,7 +6,9 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -22,6 +24,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
 
 import java.io.IOException;
@@ -44,12 +47,20 @@ public class MainActivity extends Activity {
     static final int ASK = 1, SAVE = 2;
 
     WebView web;
+    FrameLayout root;
+    String test;
     PermissionRequest pending;
     String saving;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        if (debuggable) WebView.setWebContentsDebuggingEnabled(true);
+        // Debug builds only: `adb shell am start -n app.takeone/.MainActivity --es test auto.js` runs a test script
+        // from static/_t/ (a synthetic camera and microphone), which only debug builds contain.
+        String script = debuggable ? getIntent().getStringExtra("test") : null;
+        test = script != null && script.matches("[a-z0-9_-]+[.]js") ? script : null;
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.paper));
         WebSettings s = web.getSettings();
@@ -63,7 +74,10 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "TakeOneAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
-        web.setOnApplyWindowInsetsListener((v, insets) -> {  // Android 15 and later draw behind the bars
+        root = new FrameLayout(this);
+        root.setBackgroundColor(getColor(R.color.paper));
+        root.addView(web);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {  // Android 15 and later draw behind the bars; a WebView ignores its own padding
             int l, t, r, b;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -73,9 +87,9 @@ public class MainActivity extends Activity {
                 r = insets.getSystemWindowInsetRight(); b = insets.getSystemWindowInsetBottom();
             }
             v.setPadding(l, t, r, b);
-            return insets;
+            return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : insets.consumeSystemWindowInsets();
         });
-        setContentView(web);
+        setContentView(root);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::back);
         }
@@ -108,7 +122,10 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /** Serves the page from the app's own files, isolated so Whisper can use several threads. */
+    /**
+     * Serves the page from the app's own files. The isolation headers would let Whisper use several threads, but the
+     * WebView tested (133) ignores them, so it runs on one. They are kept for WebViews that honour them.
+     */
     class Client extends WebViewClient {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
@@ -126,6 +143,11 @@ public class MainActivity extends Activity {
             } catch (IOException e) {
                 return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, null);
             }
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            if (test != null && url.startsWith(HOME)) view.evaluateJavascript("import('https://" + HOST + "/_t/" + test + "')", null);
         }
 
         @Override
@@ -157,6 +179,12 @@ public class MainActivity extends Activity {
 
     /** Camera and microphone: asks Android once, then lets the page use them. */
     class Chrome extends WebChromeClient {
+        /** No grey play button over empty video boxes (the WebView's default poster). */
+        @Override
+        public Bitmap getDefaultVideoPoster() {
+            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        }
+
         @Override
         public void onPermissionRequest(PermissionRequest r) {
             if (!HOST.equals(r.getOrigin().getHost())) { r.deny(); return; }
@@ -244,7 +272,7 @@ public class MainActivity extends Activity {
         public void studio(boolean dark) {
             runOnUiThread(() -> {
                 int bg = getColor(dark ? R.color.studio : R.color.paper);
-                getWindow().getDecorView().setBackgroundColor(bg);
+                root.setBackgroundColor(bg);
                 web.setBackgroundColor(bg);
                 if (dark) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
