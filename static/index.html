@@ -21,7 +21,7 @@
     <h1>What are you answering?</h1>
     <form id="form" autocomplete="off">
       <label class="sr" for="text">Interview question</label>
-      <textarea id="text" name="text" rows="3" required maxlength="6000" placeholder="Type a question, or paste a whole list"></textarea>
+      <textarea id="text" name="text" rows="3" required maxlength="6000" placeholder="Type a question, or paste a list to answer in one go"></textarea>
       <p id="reads" class="mono reads" aria-live="polite">Any company. Any question type.</p>
       <div class="fields">
         <label><span class="mono">Company</span><input name="company" maxlength="80" list="companies" placeholder="Optional"><datalist id="companies"></datalist></label>
@@ -44,30 +44,41 @@
           <small id="emotionnote" class="quiet">Optional 610 MB download from its authors. Non-commercial use only.</small></p>
       </div></div>
       <div class="go">
-        <button type="submit" class="shutter" aria-label="Enter the green room"><span class="led"></span><span class="cap"></span></button>
-        <div><strong>Enter the green room</strong><span class="quiet">Check your camera and mic, then record.</span></div>
+        <button type="submit" class="shutter" aria-label="Start"><span class="led"></span><span class="cap"></span></button>
+        <div><strong id="gotitle">Start</strong><span id="gonote" class="quiet">0:30 to think, then 1:30 to answer.</span></div>
         <button type="button" id="saveq" class="link">Save for later <i>&#8599;</i></button>
       </div>
     </form>
   </section>
 
   <aside class="index" aria-label="Questions and takes">
-    <div class="head"><h2 id="qtitle">Saved questions</h2><label class="mono" id="filterbox" hidden>Show <select id="filter"></select></label></div>
+    <div class="head"><h2>Start with one of these</h2><span class="mono" id="filterbox" hidden><label>Show <select id="filter"></select></label> <button type="button" id="runall" class="link" hidden></button></span></div>
     <div id="questions" class="rows"></div>
     <div class="head"><h2>Past takes</h2><span class="mono" id="sortbox" hidden>Sort <button class="link" data-sort="new">newest</button> <button class="link" data-sort="top">best</button></span></div>
     <div id="attempts" class="rows"></div>
   </aside>
 </main>
 
-<main id="studio" class="view" hidden data-phase="room">
+<main id="access" class="view" hidden><div class="develop">
+  <span class="mono">Before your first take</span>
+  <h1>Camera and microphone</h1>
+  <p class="quiet">Take One records on this computer and nothing leaves it. Your browser asks once, then every take starts straight away.</p>
+  <p id="accessmsg" class="replymsg" role="alert" hidden></p>
+  <div class="go"><button id="allow" class="shutter" aria-label="Allow camera and microphone"><span class="led"></span><span class="cap"></span></button>
+    <div><strong>Allow and start</strong><span class="quiet">Thinking time begins straight after.</span></div></div>
+  <p class="acts"><button id="soundonly" class="link">Sound only, no camera</button> <button id="accessback" class="link">Back</button></p>
+</div></main>
+
+<main id="studio" class="view" hidden data-phase="think">
   <div id="reticle" aria-hidden="true"><span class="mono">Lens</span></div>
   <div id="dot" hidden></div>
-  <p id="stageq" class="stageq"></p>
+  <div class="stagehead"><span id="stagen" class="mono"></span><p id="stageq" class="stageq"></p></div>
   <div class="set">
     <div class="frame">
       <video id="live" autoplay muted playsinline></video>
       <span class="tally" aria-hidden="true"></span>
       <span id="phase" class="mono phase" role="status"></span>
+      <span id="cue" class="cue" role="status" hidden></span>
       <span class="noeye mono">Sound only</span>
     </div>
     <div class="console chrome">
@@ -92,6 +103,8 @@
 
 <main id="work" class="view" hidden><div class="develop"><div class="reel" aria-hidden="true"></div><h1>Developing your take.</h1>
   <p class="quiet">Listening for words, pauses and tone. Usually quicker than the answer itself.</p></div></main>
+
+<main id="summary" class="view" hidden></main>
 
 <main id="review" class="view" hidden></main>
 

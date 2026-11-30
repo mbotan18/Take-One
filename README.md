@@ -26,7 +26,7 @@ Most important first. HireVue says its AI scores only the words; people also not
 3. **How you looked.** Eyes on the lens, signs of reading, expression.
 
 It knows past-experience, situational, technical, unfamiliar-task, risk and ethics, opinion, market, why this firm, why this
-role, why you, about you, case and pitch questions. It works for any company. Paste a list to save many at once.
+role, why you, about you, case and pitch questions. It works for any company. Paste a list to answer them one after another in one session, or save them for later.
 
 ## Marking with AI
 
@@ -47,7 +47,7 @@ do not say what they claim.
 ## Good to know
 
 - These are practice scores with hand-set thresholds, not any employer's.
-- Eye contact is measured against a quick calibration. A narrow teleprompter right beside the lens is not caught.
+- Eye contact is measured against a quick calibration in your first thinking time, kept while you sit in the same place. A narrow teleprompter right beside the lens is not caught.
 - Speech recognition is English only, and can mishear names and figures.
 - Vocal emotion is an optional 610 MB add-on under Options. Its licence allows non-commercial use only.
 - Your takes are in the `data` folder. Delete the folder to delete them.

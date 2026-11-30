@@ -140,6 +140,18 @@ async def review(req):
     return JSONResponse({"ok": True})
 
 
+async def context(req):
+    """Company and role can be added after the take, so marking still gets them."""
+    d, b = folder(req), await body(req)
+    rep = store.load(d / "report.json")
+    if not rep:
+        raise HTTPException(404, "No report for this take.")
+    rep["question"] |= {k: str(b.get(k) or "").strip()[:n] for k, n in (("company", 80), ("role", 120)) if k in b}
+    store.save(d / "report.json", rep)
+    (d / "report.md").write_text(store.markdown(d.name), "utf-8")
+    return JSONResponse(rep["question"])
+
+
 async def media(req):
     for f in folder(req).glob("video.*"):
         return FileResponse(f, media_type="video/mp4" if f.suffix == ".mp4" else "video/webm")
@@ -181,7 +193,8 @@ class SameOrigin:
 app = Starlette(routes=[
     Route("/api/state", state), Route("/api/questions", questions, methods=["POST", "DELETE"]),
     Route("/api/outline", outline, methods=["POST"]), Route("/api/analyze", take, methods=["POST"]),
-    Route("/api/attempts/{aid}", attempt, methods=["GET", "DELETE"]), Route("/api/attempts/{aid}/review", review, methods=["POST"]), Route("/media/{aid}", media),
+    Route("/api/attempts/{aid}", attempt, methods=["GET", "DELETE"]), Route("/api/attempts/{aid}/review", review, methods=["POST"]),
+    Route("/api/attempts/{aid}/question", context, methods=["POST"]), Route("/media/{aid}", media),
     Route("/api/emotion", emotion, methods=["GET", "POST"]),
     Mount("/", StaticFiles(directory=paths.RES / "static", html=True)),
 ], middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"]), Middleware(SameOrigin)],
