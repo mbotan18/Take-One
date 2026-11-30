@@ -4,10 +4,10 @@ import os
 import shutil
 import socket
 import sys
+import tempfile
 import threading
 import time
 import webbrowser
-from datetime import datetime
 
 import uvicorn
 from starlette.applications import Starlette
@@ -20,12 +20,9 @@ from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
 import analyze
-import frameworks
 import paths
-import results
-import reviews
+import service
 import setup_models
-import store
 
 for ext, kind in ((".js", "text/javascript"), (".mjs", "text/javascript"), (".wasm", "application/wasm"), (".woff2", "font/woff2")):
     mimetypes.add_type(kind, ext)  # the Windows registry sometimes says otherwise
@@ -47,101 +44,57 @@ async def body(req):
         raise HTTPException(400, "Expected a JSON object.")
 
 
+def run(f, *a):
+    try:
+        return f(*a)
+    except service.Fail as e:
+        raise HTTPException(e.status, e.msg)
+
+
 async def state(req):
-    return JSONResponse({"questions": store.questions(), "attempts": store.attempts(), "competencies": list(store.COMPETENCIES),
-                         "kinds": {k: v["label"] for k, v in frameworks.TYPES.items()}, "emotion": setup_models.emotion_status()})
+    return JSONResponse(service.state(setup_models.emotion_status()))
 
 
 async def questions(req):
     q = await body(req)
-    if req.method == "DELETE":
-        try:
-            store.remove_question(q.get("text"), q.get("company", ""))
-        except KeyError:
-            raise HTTPException(404, "No such question.")
-        return JSONResponse({"ok": True})
-    try:
-        return JSONResponse(store.add_question(q))
-    except (ValueError, TypeError) as e:
-        raise HTTPException(400, str(e))
+    return JSONResponse(run(service.remove_question if req.method == "DELETE" else service.add_question, q))
 
 
 async def outline(req):
-    try:
-        q = store.clean_question(await body(req))
-    except (ValueError, TypeError) as e:
-        raise HTTPException(400, str(e))
-    return JSONResponse(frameworks.outline(q["kind"], q["text"]) | {"competency": q["competency"]})
+    return JSONResponse(run(service.outline, await body(req)))
 
 
 def work(q, face, video, audio, ext):
-    with busy:
-        aid = store.new_attempt(q)
-        d = store.ATTEMPTS / aid
-        with (d / f"video{ext}").open("wb") as f:
-            shutil.copyfileobj(video, f)
-        wav = d / "audio.wav"
-        with wav.open("wb") as f:
+    with busy, tempfile.TemporaryDirectory() as tmp:
+        wav = os.path.join(tmp, "audio.wav")
+        with open(wav, "wb") as f:
             shutil.copyfileobj(audio, f)
-        store.save(d / "face.json", face or {})
-        try:
-            rep = analyze.analyze(wav, q["text"], q["kind"], q["limit"], face, q["company"])
-        except Exception as e:
-            raise HTTPException(422, f"Could not analyse this recording: {e}. It is kept in data/attempts/{aid}.")
-        wav.unlink()
-        rep |= {"question": q, "created": datetime.now().isoformat(timespec="seconds")}
-        store.save(d / "report.json", rep)
-        (d / "report.md").write_text(store.markdown(aid), "utf-8")
-    return aid
+        return run(service.take, q, face, wav, video, ext)
 
 
 async def take(req):
     async with req.form(max_part_size=32 << 20) as form:
         try:
             m = json.loads(form["meta"])
-            q = store.clean_question(m["question"])
             video, audio = form["video"], form["audio"]
             ext = VIDEO.get((video.content_type or "").split(";")[0], ".webm")
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             raise HTTPException(400, f"Bad request: {e}")
+        q = run(service.question, m)
         return JSONResponse({"id": await run_in_threadpool(work, q, m.get("face"), video.file, audio.file, ext)})
 
 
-def folder(req):
-    try:
-        return store.attempt_dir(req.path_params["aid"])
-    except KeyError:
-        raise HTTPException(404, "No such take.")
-
-
 async def attempt(req):
-    d = folder(req)
-    if req.method == "DELETE":
-        shutil.rmtree(d)
-        return JSONResponse({"ok": True})
-    rep, rv = store.load(d / "report.json"), store.load(d / "review.json")
-    if not rep:
-        raise HTTPException(404, "No report for this take.")
-    q = rep["question"]
-    return JSONResponse({"id": d.name, "report": rep, "review": rv, "summary": results.summary(rep, rv),
-                         "request": reviews.request(d.name), "outline": frameworks.outline(q["kind"], q["text"])})
+    aid = req.path_params["aid"]
+    return JSONResponse(run(service.delete if req.method == "DELETE" else service.attempt, aid))
 
 
 async def review(req):
-    d, b = folder(req), await body(req)
-    if not (d / "report.json").exists():
-        raise HTTPException(404, "No report for this take.")
-    try:
-        rv = reviews.read(b.get("text"), d.name)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    rv["by"] = b["by"] if b.get("by") in reviews.CHATS else "AI chat"
-    store.save(d / "review.json", rv)
-    return JSONResponse({"ok": True})
+    return JSONResponse(run(service.review, req.path_params["aid"], await body(req)))
 
 
 async def media(req):
-    for f in folder(req).glob("video.*"):
+    for f in run(service.folder, req.path_params["aid"]).glob("video.*"):
         return FileResponse(f, media_type="video/mp4" if f.suffix == ".mp4" else "video/webm")
     raise HTTPException(404, "No video for this take.")
 

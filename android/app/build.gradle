@@ -1,0 +1,73 @@
+plugins {
+    id "com.android.application"
+}
+
+def repo = rootProject.file("..")
+// The one version number, in the repository's VERSION file. 1.2.3 becomes versionCode 10203.
+def version = new File(repo, "VERSION").text.trim()
+def (major, minor, patch) = version.tokenize(".").collect { it as int }
+
+// The upload key never lives in the repository: keystore.properties (git-ignored) or TAKEONE_* environment variables.
+def keys = new Properties()
+def keyFile = rootProject.file("keystore.properties")
+if (keyFile.exists()) keyFile.withInputStream { keys.load(it) }
+def key = { String n -> System.getenv("TAKEONE_" + n.replaceAll(/([A-Z])/, '_$1').toUpperCase()) ?: keys.getProperty(n) }
+def signed = key("storeFile") != null
+
+android {
+    namespace "app.takeone"
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+
+    defaultConfig {
+        // The Play package name is permanent after the first upload. Change it here first if you want another.
+        applicationId "app.takeone"
+        minSdk 26
+        targetSdk 36
+        versionCode major * 10000 + minor * 100 + patch
+        versionName version
+    }
+
+    signingConfigs {
+        if (signed) {
+            upload {
+                storeFile file(key("storeFile"))
+                storePassword key("storePassword")
+                keyAlias key("keyAlias")
+                keyPassword key("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Without an upload key the release is signed with this computer's debug key: it installs for testing,
+            // and Google Play refuses it, so it cannot be uploaded by mistake.
+            signingConfig signed ? signingConfigs.upload : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets.main.assets.srcDirs += layout.buildDirectory.dir("www").get().asFile
+}
+
+// The page: static/ as the desktop serves it, plus the Python the phone engine runs and the engine files from
+// `python setup_models.py --phone`.
+def engine = new File(repo, "static/vendor/engine/models/whisper-base.en/onnx/encoder_model_quantized.onnx")
+tasks.register("www", Sync) {
+    from(new File(repo, "static")) { exclude "_t/**" }
+    from(repo) {
+        include "paths.py", "voice.py", "frameworks.py", "results.py", "store.py", "reviews.py", "analyze.py", "service.py"
+        into "py"
+    }
+    into layout.buildDirectory.dir("www/www")
+    doFirst {
+        if (!engine.exists()) throw new GradleException("Run `python setup_models.py --phone` in the repository first.")
+    }
+}
+tasks.named("preBuild") { dependsOn "www" }

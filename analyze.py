@@ -3,6 +3,7 @@
 Speech: faster-whisper (words + timings), voice.py (pitch, loudness, silence),
 audEERING wav2vec2 (vocal emotion, optional add-on). Face/gaze samples arrive from MediaPipe in the browser.
 """
+import hashlib
 import os
 import re
 from collections import Counter
@@ -68,18 +69,22 @@ def transcribe(audio):
         audio, language="en", beam_size=5, word_timestamps=True, temperature=0.0, vad_filter=True,
         vad_parameters=dict(threshold=0.3, min_silence_duration_ms=700, speech_pad_ms=250),
         condition_on_previous_text=False, initial_prompt=VERBATIM)
+    return tidy_words([[w.word, w.start, w.end, w.probability] for s in segs
+                       if not (s.no_speech_prob > 0.8 and s.avg_logprob < -0.8)  # hallucinated over silence
+                       for w in s.words or []])
+
+
+def tidy_words(raw):
+    """[[text, start, end, probability], ...] from any Whisper (this computer's, or the phone's) as word records."""
     out = []
-    for s in segs:
-        if s.no_speech_prob > 0.8 and s.avg_logprob < -0.8:
-            continue  # hallucinated over silence
-        for w in s.words or []:
-            txt = w.word.strip()
-            if not re.search(r"\w", txt):
-                continue
-            if out and txt[0] == "-" and len(txt) > 1:  # "back" + "-end"
-                out[-1].update(w=out[-1]["w"] + txt, e=r(w.end))
-                continue
-            out.append({"w": txt, "s": r(w.start), "e": r(w.end), "p": r(w.probability)})
+    for word, start, end, p in raw:
+        txt = word.strip()
+        if not re.search(r"\w", txt):
+            continue
+        if out and txt[0] == "-" and len(txt) > 1:  # "back" + "-end"
+            out[-1].update(w=out[-1]["w"] + txt, e=r(end))
+            continue
+        out.append({"w": txt, "s": r(start), "e": r(end), "p": r(p)})
     return out
 
 
@@ -87,7 +92,18 @@ def norm(w):
     return re.sub(r"[^a-z'\-]", "", w.lower()).strip("-'")
 
 
+_tracks = {}
+
+
 def voice_tracks(audio):
+    key = hashlib.blake2b(audio.tobytes(), digest_size=16).digest()  # the phone asks twice for the same take
+    if key not in _tracks:
+        _tracks.clear()
+        _tracks[key] = _voice_tracks(audio)
+    return _tracks[key]
+
+
+def _voice_tracks(audio):
     t, f0 = voice.pitch(audio)
     db = voice.loudness(audio, t)
     voiced = f0 > 0
@@ -111,8 +127,22 @@ def sounding_mask(t, f0, db):
     return m
 
 
-def speech_metrics(audio):
-    words = transcribe(audio)
+def speech_regions(audio, longest=28.0):
+    """Where the speech is, as [start, end] seconds, in pieces short enough for one pass of Whisper. The phone
+    transcribes these one at a time, which does the job of the VAD filter on this computer."""
+    t, f0, db = voice_tracks(audio)
+    dur, out = len(audio) / SR, []
+    for a, b in runs(sounding_mask(t, f0, db)):
+        s, e = max(0.0, float(t[a]) - 0.3), min(dur, float(t[b - 1]) + 0.3)
+        if out and e - out[-1][0] <= longest and s - out[-1][1] < 3:
+            out[-1][1] = e
+        else:
+            out += [[x, min(x + longest, e)] for x in np.arange(s, e, longest)]  # rarely needed: 28 s with no gap
+    return [[r(s), r(e)] for s, e in out if e - s >= 0.3]
+
+
+def speech_metrics(audio, words=None):
+    words = transcribe(audio) if words is None else words
     dur = len(audio) / SR
     t, f0, db = voice_tracks(audio)
     snd = sounding_mask(t, f0, db)
@@ -537,11 +567,11 @@ def tips(sp, em, fc, pr, kind):
     return sorted(out, key=lambda q: -q["sev"])[:7]
 
 
-def analyze(path, question="", kind="general", limit=90, face=None, company=""):
+def analyze(path, question="", kind="general", limit=90, face=None, company="", words=None):
     audio = voice.read_wav(path)
     if len(audio) < SR:
         raise ValueError("the recording is shorter than one second or has no audio")
-    sp = speech_metrics(audio)
+    sp = speech_metrics(audio, words)
     em = emotion(audio)
     fc = face_metrics(face)
     pr = prose_metrics(sp["words"], question, kind, company)

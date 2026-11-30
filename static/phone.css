@@ -1,0 +1,42 @@
+/* Phones. Kept apart from style.css so the desktop layout stays as it is. Applies to any narrow screen, and to the
+   Android app (html.phone, set by backend.js). */
+
+.privacy { margin-top: 28px; }
+
+/* The Android app has no vocal emotion add-on. */
+html.phone .addon { display: none; }
+
+/* Touch screens have no hover, so row actions are always shown. */
+@media (hover: none) {
+  .row .drop { opacity: 1; }
+  .row:hover .open { transform: none; }
+}
+
+@media (max-width: 600px) {
+  h1 { font-size: 38px; margin-bottom: 20px; }
+  textarea { font-size: 26px; min-height: 80px; }
+  .fields, .fields.three { grid-template-columns: 1fr; gap: 14px; }
+  .go { gap: 16px; margin-top: 24px; }
+  .rows { max-height: none; }
+  .toast { left: 16px; right: 16px; bottom: 16px; max-width: none; }
+  .total .score { font-size: 80px; }
+}
+
+/* Recording on a phone held upright: the question sits at the top, by the front camera, so reading it keeps your
+   eyes near the lens. The picture fills the middle and the controls sit under your thumb. */
+@media (max-width: 600px) and (orientation: portrait) {
+  body:has(#studio:not([hidden])) .bar { display: none; }
+  #studio { height: 100vh; height: 100dvh; min-height: 0; padding-top: 10px; gap: 10px; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .stageq { font-size: 22px; line-height: 1.15; max-height: 28vh; overflow: auto; padding-top: 30px; }
+  .set { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
+  .frame { aspect-ratio: auto; height: 100%; min-height: 160px; }
+  .console { max-height: 24vh; }
+  .notes p { font-size: 15px; padding: 7px 0; }
+  .deck { grid-template-columns: auto 1fr auto; gap: 8px 16px; padding: 10px 0 14px; }
+  .deck .shutter { width: 68px; height: 68px; }
+  .deck .shutter .led { top: 19px; }
+  .clock { font-size: 36px; }
+  .gauges { grid-column: 1 / -1; order: 3; }
+  .side { grid-column: auto; display: grid; gap: 4px; font-size: 13px; }
+  #reticle { top: 2px; }
+}

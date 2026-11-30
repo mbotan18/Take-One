@@ -1,3 +1,4 @@
+import { api, phone, videoUrl } from "./backend.js";
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -33,15 +34,6 @@ function toast(msg) {
   $("toast").hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => ($("toast").hidden = true), 6500);
-}
-async function api(path, body, method) {
-  const opts = body === undefined ? { method } : body instanceof FormData ? { method: "POST", body }
-    : { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-  let res;
-  try { res = await fetch(path, opts); } catch { throw new Error("Take One has stopped running. Start it again, then reload this page."); }
-  const out = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(out.detail || `Request failed (${res.status}).`);
-  return out;
 }
 /* Anything destructive asks once, in place. */
 function twice(label, act, cls = "link") {
@@ -524,7 +516,7 @@ function render(d) {
   const nth = Math.max(0, same.findIndex((a) => a.id === id)), prev = same[nth - 1];
 
   /* player */
-  const video = h("video", { src: `/media/${id}`, playsinline: "", preload: "auto" });
+  const video = h("video", { src: videoUrl(d), playsinline: "", preload: "auto" });
   const label = h("span", { class: "mono" }, `Play  ${mmss(dur)}`);
   const box = h("div", { class: `player${fc ? "" : " audio"}`, role: "button", tabindex: "0", "aria-label": "Play or pause" }, video, label);
   const toggle = () => (video.paused ? video.play().catch(() => {}) : video.pause());
@@ -597,7 +589,7 @@ function render(d) {
 /* ---------- marking: copy to any AI chat, paste the reply back ---------- */
 const CHATS = { ChatGPT: "https://chatgpt.com/", Gemini: "https://gemini.google.com/app", Claude: "https://claude.ai/new" };
 const AGAIN = "Your reply could not be read. Reply again with only the complete JSON in one code block, in the shape I gave, with straight quotes and every field filled in.";
-const PASTE = /Mac/.test(navigator.platform) ? "Cmd V" : "Ctrl V";
+const PASTE = phone ? "Paste reply" : /Mac/.test(navigator.platform) ? "Cmd V" : "Ctrl V";
 let sent = null, current = null, pasted = 0;
 async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { toast("The browser blocked copying. Use “Save as .md” and attach the file instead."); return false; }
