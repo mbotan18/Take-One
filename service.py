@@ -114,9 +114,21 @@ def review(aid, b):
     return {"ok": True}
 
 
+def context(aid, b):
+    """Company and role can be added after the take, so marking still gets them."""
+    d = folder(aid)
+    rep = store.load(d / "report.json")
+    if not rep:
+        raise Fail(404, "No report for this take.")
+    rep["question"] |= {k: str(b.get(k) or "").strip()[:n] for k, n in (("company", 80), ("role", 120)) if k in b}
+    store.save(d / "report.json", rep)
+    (d / "report.md").write_text(store.markdown(d.name), "utf-8")
+    return rep["question"]
+
+
 # ---------- the phone ----------
 PHONE_EMOTION = {"installed": False, "running": False, "error": None, "pct": 0, "unavailable": True}
-ATTEMPT = re.compile(r"^/api/attempts/([^/]+)(/review)?$")
+ATTEMPT = re.compile(r"^/api/attempts/([^/]+)(/review|/question)?$")
 
 
 def route(method, path, body_json):
@@ -135,7 +147,7 @@ def route(method, path, body_json):
         elif path == "/api/emotion":
             out = PHONE_EMOTION
         elif m and m[2]:
-            out = review(m[1], b)
+            out = review(m[1], b) if m[2] == "/review" else context(m[1], b)
         elif m:
             out = delete(m[1]) if method == "DELETE" else attempt(m[1])
         else:
