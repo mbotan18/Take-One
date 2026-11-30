@@ -79,7 +79,8 @@ jobs:
       - name: Fetch the phone engine
         run: python setup_models.py --phone
       - name: Android SDK packages
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+        # Usually already on the runner. If this fails, the Android Gradle plugin downloads what is missing itself.
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
       - name: Upload key
         env:
           KEY: ${{ secrets.TAKEONE_UPLOAD_KEY }}
