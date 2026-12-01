@@ -77,38 +77,36 @@ function row(n, title, meta, end, act) {
 function drawIndex() {
   const names = new Map();
   for (const c of [...state.questions, ...state.attempts.map((a) => a.question)].map((x) => x.company)) if (c && !names.has(key(c))) names.set(key(c), c);
-  const all = [...names].sort((a, b) => a[1].localeCompare(b[1])), chosen = names.has($("filter").value) ? $("filter").value : "";
+  const all = [...names].sort((a, b) => a[1].localeCompare(b[1])), f = $("filter").value, chosen = f === "general" || names.has(f) ? f : "";
   $("companies").replaceChildren(...all.map(([, c]) => h("option", { value: c })));
-  $("filter").replaceChildren(h("option", { value: "" }, "all companies"), ...all.map(([k, c]) => h("option", { value: k }, c)));
+  $("filter").replaceChildren(h("option", { value: "" }, "all companies"), h("option", { value: "general" }, "general"), ...all.map(([k, c]) => h("option", { value: k }, c)));
   $("filter").value = chosen;
   $("filterbox").hidden = !all.length;
-  const match = (c) => !chosen || key(c) === chosen;
+  const match = (c) => !chosen || (chosen === "general" ? !key(c) : key(c) === chosen);
   const qs = state.questions.filter((q) => match(q.company)), at = state.attempts.filter((a) => match(a.question.company));
-  const fresh = !state.questions.length;
-  $("qtitle").textContent = fresh ? "Start with one of these" : "Saved questions";
-  $("questions").replaceChildren(...(fresh ? STARTERS.map((t, i) => row(i + 1, t, "", h("span", { class: "go-arrow" }, "↗"), () => fill({ text: t, kind: "", competency: "" })))
-    : qs.map((q, i) => row(i + 1, q.text, [q.company, short(q.kind), `${q.limit}s`].filter(Boolean).join(" / "),
-      [twice("Remove", () => drop(q), "drop"), h("span", { class: "go-arrow" }, "↗")], () => fill(q)))));
+  const saved = new Set(state.questions.map((q) => key(q.text))), starters = names.has(chosen) ? [] : STARTERS.filter((t) => !saved.has(key(t)));
+  const arrow = () => h("span", { class: "go-arrow" }, "↗");
+  $("runall").hidden = !names.has(chosen) || qs.length < 2;
+  $("runall").textContent = `Answer all ${qs.length} ↗`;
+  $("runall").onclick = () => enter(qs);
+  /* One click on any question goes straight to thinking time. */
+  $("questions").replaceChildren(...qs.map((q, i) => row(i + 1, q.text, [q.company, short(q.kind), `${q.limit}s`].filter(Boolean).join(" / "),
+    [twice("Remove", () => drop(q), "drop"), arrow()], () => enter(q))),
+  ...starters.map((t, i) => row(qs.length + i + 1, t, "", arrow(), () => enter({ ...readForm(), text: t, kind: "", competency: "" }))));
+  if (!qs.length && !starters.length) $("questions").append(h("p", { class: "empty" }, "No saved questions for this company. Paste some above and save them."));
   if (sortBy === "top") at.sort((a, b) => b.overall - a.overall);
   $("sortbox").hidden = at.length < 2;
   for (const b of document.querySelectorAll("[data-sort]")) b.setAttribute("aria-pressed", String(b.dataset.sort === sortBy));
   $("attempts").replaceChildren(...(at.length ? at.map((a, i) => row(i + 1, a.question.text,
     [a.question.company, when(a.created), a.content == null ? "not reviewed" : "reviewed"].filter(Boolean).join(" / "),
-    h("span", { class: "score" }, String(a.overall)), () => open(a.id))) : [h("p", { class: "empty" }, "Your first take will appear here.")]));
+    [h("button", { type: "button", class: "link retry", "aria-label": `Retry: ${a.question.text}`, onclick: () => enter(a.question) }, "Retry"),
+      h("span", { class: "score" }, String(a.overall))], () => open(a.id))) : [h("p", { class: "empty" }, "Your first take will appear here.")]));
 }
 const when = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " + iso.slice(11, 16);
 $("filter").onchange = drawIndex;
 for (const b of document.querySelectorAll("[data-sort]")) b.onclick = () => { sortBy = b.dataset.sort; drawIndex(); };
 async function drop(q) {
   try { await api("/api/questions", { text: q.text, company: q.company }, "DELETE"); await refresh(); } catch (e) { toast(e.message); }
-}
-let filled = false; // a saved question's type must not stick to a new question typed over it
-function fill(q) {
-  for (const k of Object.keys(q)) if (form.elements[k]) form.elements[k].value = q[k];
-  filled = true;
-  read();
-  form.elements.text.focus();
-  scrollTo({ top: 0, behavior: "smooth" });
 }
 /* "1. ...", "2) ...", "- ..." : a pasted list becomes one question per item. */
 function splitList(text) {
@@ -126,8 +124,9 @@ let readTimer, readSeq = 0;
 function read() {
   clearTimeout(readTimer);
   const list = splitList(form.elements.text.value), seq = ++readSeq;
+  goLabel(list[0] ? list.length : 1);
   if (!list[0]) return $("reads").replaceChildren("Any company. Any question type.");
-  if (list.length > 1) return $("reads").replaceChildren(h("b", {}, `${list.length} questions.`), " Save them all, then pick one.");
+  if (list.length > 1) return $("reads").replaceChildren(h("b", {}, `${list.length} questions.`), " Start answers them one after another.");
   readTimer = setTimeout(async () => {
     const o = await api("/api/outline", { ...readForm(), text: list[0] }).catch(() => null);
     if (!o || seq !== readSeq) return;
@@ -135,13 +134,14 @@ function read() {
       o.parts.length > 1 ? ` Asks for ${o.parts.length} things.` : "");
   }, 220);
 }
-form.elements.text.oninput = () => {
-  if (filled) form.elements.kind.value = form.elements.competency.value = "";
-  filled = false;
-  read();
-};
-form.elements.kind.onchange = form.elements.competency.onchange = read;
-form.elements.text.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) form.requestSubmit(); };
+const secs = (v, d) => (v === "" || v == null || isNaN(v) ? d : Number(v));
+function goLabel(n) {
+  $("gotitle").textContent = n > 1 ? `Start all ${n}` : "Start";
+  $("gonote").textContent = `${mmss(secs(form.elements.think.value, 30))} to think, then ${mmss(secs(form.elements.limit.value, 90))} to answer${n > 1 ? " each" : ""}.`;
+}
+form.elements.text.oninput = read;
+form.elements.kind.onchange = form.elements.competency.onchange = form.elements.think.oninput = form.elements.limit.oninput = read;
+form.onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit(); } };
 $("saveq").onclick = async () => {
   if (!form.reportValidity()) return;
   try {
@@ -154,9 +154,8 @@ $("saveq").onclick = async () => {
 };
 form.onsubmit = (e) => {
   e.preventDefault();
-  const list = splitList(form.elements.text.value);
-  if (list.length > 1) return toast("That is a list. Save it for later, then pick one to answer.");
-  enter({ ...readForm(), text: list[0] });
+  const base = readForm();
+  enter(splitList(form.elements.text.value).map((text) => ({ ...base, text })));
 };
 $("home").onclick = () => { leave(); goHome(); };
 function goHome() { closeReview(); show("desk"); refresh().catch((e) => toast(e.message)); }
@@ -187,26 +186,32 @@ function loadLandmarker() {
   })().catch((e) => { loading = null; throw e; }));
 }
 const DEG = 180 / Math.PI, EYE = 30; // a fully turned eye is roughly 30 degrees
+let lastT = 0, lastF = { ok: 0 }; // several readers share one tracker, which needs rising timestamps
 function readFace(video) {
-  const res = landmarker.detectForVideo(video, performance.now());
+  const now = performance.now();
+  if (now - lastT < 20) return lastF;
+  lastT = now;
+  lastF = { ok: 0 };
+  const res = landmarker.detectForVideo(video, now);
   const shapes = res.faceBlendshapes?.[0], mat = res.facialTransformationMatrixes?.[0]?.data;
-  if (!shapes || !mat) return { ok: 0 };
+  if (!shapes || !mat) return lastF;
   const b = {};
   for (const c of shapes.categories) b[c.categoryName] = c.score;
   const yaw = Math.atan2(mat[8], mat[10]) * DEG, pitch = Math.atan2(mat[9], Math.hypot(mat[8], mat[10])) * DEG;
   const eh = (b.eyeLookOutLeft + b.eyeLookInRight - b.eyeLookInLeft - b.eyeLookOutRight) / 2;
   const ev = (b.eyeLookUpLeft + b.eyeLookUpRight - b.eyeLookDownLeft - b.eyeLookDownRight) / 2;
   const n = (v) => Math.round(v * 1000) / 1000;
-  return {
+  return (lastF = {
     ok: 1, x: n(yaw + EYE * eh), y: n(pitch + EYE * ev), yaw: n(yaw), pitch: n(pitch), eh: n(eh), ev: n(ev),
     blink: n((b.eyeBlinkLeft + b.eyeBlinkRight) / 2), smile: n((b.mouthSmileLeft + b.mouthSmileRight) / 2),
-    brow: n(b.browInnerUp), frown: n((b.browDownLeft + b.browDownRight) / 2),
-  };
+    brow: n(b.browInnerUp), frown: n((b.browDownLeft + b.browDownRight) / 2), tx: n(mat[12]), ty: n(mat[13]), tz: n(mat[14]),
+  });
 }
 const median = (a) => { const q = [...a].sort((x, y) => x - y); return q.length ? q[q.length >> 1] : 0; };
 
 /* ---------- studio ---------- */
-let se = null; // the current session
+let se = null; // the current session: one or more questions, one camera
+let developing = Promise.resolve(), lastSession = null;
 const alive = (x) => se === x;
 const SEGS = 28;
 $("vu").append(...Array.from({ length: SEGS }, () => h("i")));
@@ -217,6 +222,7 @@ function shutter(stateName, label, hint) {
   $("shutter").disabled = stateName === "wait";
   $("hint").textContent = hint;
 }
+function cue(text) { $("cue").textContent = text; $("cue").hidden = !text; }
 function cleanup(x) {
   clearInterval(x.faceTimer);
   clearInterval(x.clockTimer);
@@ -227,6 +233,7 @@ function cleanup(x) {
   $("live").srcObject = null;
   $("dot").hidden = true;
   $("plan").hidden = true;
+  cue("");
 }
 function leave() {
   const x = se;
@@ -236,9 +243,15 @@ function leave() {
   x.next?.();
   cleanup(x);
 }
-$("cancel").onclick = () => { leave(); goHome(); };
+/* Leaving keeps the takes already answered: they still develop, and the session page lists them. */
+function stop() { const x = se; leave(); if (x?.takes?.length) summary(x); else goHome(); }
+$("cancel").onclick = stop;
 $("hide").onclick = () => { $("hide").textContent = document.querySelector(".frame").classList.toggle("off") ? "Show my video" : "Hide my video"; };
-$("recal").onclick = () => { calib = null; toast("The eye line will be set again before your next take."); };
+$("recal").onclick = () => {
+  calib = null;
+  if (se?.prep?.on) eyeLine(se, se.prep, true).catch((e) => console.error(e));
+  else toast("The eye line will be set again at the next thinking time.");
+};
 $("shutter").onclick = () => se?.next?.();
 
 /* Sound meter, and plain-words notes on whether you can be heard and seen. */
@@ -270,6 +283,7 @@ function look(x, cam) {
   $("notes").replaceChildren(...(cam ? [mic, light, eyes] : [mic]));
   const set = (el, ok, text) => { const c = ok == null ? "" : ok ? "ok" : "warn"; if (el.className !== c) el.className = c; if (el.textContent !== text) el.textContent = text; };
   x.lookTimer = setInterval(() => {
+    if ($("studio").dataset.phase === "rec") return;
     const { peak, floor, clip } = x.heard;
     if (clip) set(mic, false, "Too loud. Ease back a little.");
     else if (peak < -56) set(mic, null, "Say something. I can't hear you yet.");
@@ -299,27 +313,49 @@ function look(x, cam) {
 }
 function press(x) { return new Promise((r) => { x.next = () => { x.next = null; r(); }; }); }
 
-async function calibrate(x) {
-  clearInterval(x.lookTimer);
-  shutter("wait", "Setting your eye line", "Four seconds.");
+/* Eye contact is measured against where your eyes point when you look into the lens, so that is measured once,
+   in the first thinking time of a visit, and kept while your head stays where it was. Move, and it is measured again. */
+async function eyeLine(x, p, now) {
+  if (!x.cam || p.busy) return;
+  p.busy = true;
+  try {
+    await loadLandmarker().catch(() => null);
+    if (!landmarker || !alive(x) || !p.on) return;
+    if (calib && near(await pose(x), calib.at)) return;
+    if (alive(x) && p.on && (now || p.left >= 6)) await calibrate(x, p);
+  } finally { p.busy = false; }
+}
+async function pose(x) {
+  const pts = [];
+  for (let i = 0; i < 10 && alive(x); i++) {
+    try { const f = readFace($("live")); if (f.ok) pts.push(f); } catch { /* frame not ready */ }
+    await sleep(70);
+  }
+  return pts.length > 4 ? ["tx", "ty", "tz"].map((k) => median(pts.map((f) => f[k]))) : null;
+}
+const near = (a, b) => !!(a && b) && Math.hypot(a[0] - b[0], a[1] - b[1]) < 4 && Math.abs(a[2] - b[2]) < 8; // centimetres
+async function calibrate(x, p) {
   const grab = async (text) => {
-    $("phase").textContent = text;
+    cue(text);
     await sleep(900);
     const pts = [], end = performance.now() + 1300;
-    while (performance.now() < end && alive(x)) {
-      const f = readFace($("live"));
-      if (f.ok && f.blink < 0.5) pts.push(f);
+    while (performance.now() < end && alive(x) && p.on) {
+      try { const f = readFace($("live")); if (f.ok && f.blink < 0.5) pts.push(f); } catch { /* frame not ready */ }
       await sleep(50);
     }
-    return pts.length > 6 ? [median(pts.map((p) => p.x)), median(pts.map((p) => p.y))] : null;
+    return pts.length > 6 ? pts : null;
   };
+  const mid = (pts, k) => median(pts.map((f) => f[k]));
+  $("studio").dataset.cal = "";
   const lens = await grab("Look into the lens");
-  if (!alive(x)) return;
-  $("dot").hidden = false;
-  const screen = await grab("Now the ring on screen");
+  if (alive(x) && p.on) $("dot").hidden = false;
+  const screen = alive(x) && p.on ? await grab("Now the ring on screen") : null;
   $("dot").hidden = true;
-  calib = lens ? { lens, screen } : null;
-  if (!lens && alive(x)) toast("I couldn't find your face, so eye contact will be estimated.");
+  cue("");
+  delete $("studio").dataset.cal;
+  if (!alive(x) || !p.on) return;
+  if (lens) calib = { lens: [mid(lens, "x"), mid(lens, "y")], screen: screen && [mid(screen, "x"), mid(screen, "y")], at: ["tx", "ty", "tz"].map((k) => mid(lens, k)) };
+  else if (!calib) toast("I couldn't find your face, so eye contact will be estimated.");
 }
 function tape(limit, t) {
   const W = $("tape").clientWidth || 400, el = $("tape");
@@ -336,129 +372,203 @@ function tape(limit, t) {
   el.lastChild.setAttribute("x2", clamp(t / limit, 0, 1) * W);
 }
 
-async function enter(q) {
+/* ---------- camera and microphone: asked for once, and again only after a problem ---------- */
+const AV = "takeone.devices";
+function remembered(v) { try { if (v) localStorage.setItem(AV, v); return localStorage.getItem(AV); } catch { return null; } }
+async function granted(cam) {
+  try { return (await Promise.all((cam ? ["camera", "microphone"] : ["microphone"]).map((name) => navigator.permissions.query({ name })))).every((p) => p.state === "granted"); } catch { return false; }
+}
+const media = (cam) => navigator.mediaDevices.getUserMedia({
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  video: cam && { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+});
+const WHY = { NotAllowedError: "The browser is blocking the camera or microphone. Allow both for this page, from the icon at the left of the address bar, then try again.",
+  NotFoundError: "No camera or microphone was found. Plug one in, or record sound only.",
+  NotReadableError: "Another app is using the camera or microphone. Close it, then try again." };
+async function devices(x) {
+  if (remembered() === "ok" || (await granted(x.cam))) {
+    try { x.stream = await media(x.cam); remembered("ok"); return true; } catch (e) { remembered("error"); if (alive(x)) return access(x, e); return false; }
+  }
+  return alive(x) && access(x);
+}
+async function access(x, err) {
+  show("access");
+  for (;;) {
+    $("accessmsg").textContent = err ? WHY[err.name] || `The camera or microphone could not start: ${err.message}` : "";
+    $("accessmsg").hidden = !err;
+    $("soundonly").hidden = !x.cam;
+    const act = await new Promise((r) => { x.next = (a) => { x.next = null; r(a); }; });
+    if (!alive(x)) return false;
+    if (act !== "allow" && act !== "sound") { leave(); goHome(); return false; }
+    if (act === "sound") x.cam = $("usecam").checked = false;
+    try { x.stream = await media(x.cam); remembered("ok"); return true; } catch (e) { err = e; remembered("error"); }
+  }
+}
+$("allow").onclick = () => se?.next?.("allow");
+$("soundonly").onclick = () => se?.next?.("sound");
+$("accessback").onclick = () => (se ? se.next?.("back") : goHome());
+
+/* A session: for each question, thinking time, then recording, then straight on to the next. */
+async function enter(qs) {
   if (se) return;
-  const x = (se = { q }), cam = $("usecam").checked, limit = Number(q.limit) || 90, think = Number(q.think);
+  qs = [].concat(qs).filter((q) => q?.text);
+  if (!qs.length) return;
+  const x = (se = { qs, i: 0, cam: $("usecam").checked, takes: [] });
   closeReview();
-  show("studio");
-  document.querySelector(".frame").className = `frame${cam ? "" : " sound"}`;
-  $("hide").textContent = "Hide my video";
-  $("hide").hidden = $("recal").hidden = !cam;
-  $("reticle").classList.toggle("off", !cam || !$("reticleon").checked);
-  $("stageq").textContent = q.text;
-  $("clock").textContent = mmss(limit);
-  $("notes").replaceChildren();
-  $("notes").hidden = false;
-  tape(limit, 0);
-  phase("room", "Green room");
-  shutter("wait", "Getting ready", "One moment.");
-  try {
-    x.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      video: cam && { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-    });
-  } catch (e) {
-    leave();
-    show("desk");
-    const why = { NotAllowedError: "Allow the camera and microphone for this page, then try again.",
-      NotFoundError: "No camera or microphone found. Open Options and untick the camera to record sound only.",
-      NotReadableError: "Another app is using the camera or microphone." }[e.name];
-    return toast(why || `The camera or microphone could not start: ${e.message}`);
-  }
-  if (!alive(x)) return cleanup(x);
-  $("live").srcObject = x.stream;
-  await $("live").play().catch(() => {});
-  meters(x);
-  look(x, cam);
-  if (cam) loadLandmarker().catch((e) => { console.error(e); toast("Eye tracking could not load. This take will be judged on words and voice."); });
-  shutter("idle", think > 0 ? "Start thinking time" : "Start recording", "Press when you're ready.");
-  await press(x);
-  if (!alive(x)) return;
-  if (cam && loading) {
-    $("phase").textContent = "Getting ready";
-    shutter("wait", "Getting ready", "One moment.");
-    await loadLandmarker().catch(() => {});
-    if (alive(x) && landmarker && !calib) await calibrate(x).catch((e) => console.error(e));
+  if (!(await devices(x))) return;
+  if (!alive(x)) return x.stream?.getTracks().forEach((t) => t.stop());
+  studio(x);
+  for (; x.i < qs.length; x.i++) {
+    const q = qs[x.i];
+    await prep(x, q);
     if (!alive(x)) return;
+    const r = await record(x, secs(q.limit, 90));
+    if (!r || !alive(x)) return;
+    const t = { q, p: (developing = developing.catch(() => {}).then(() => develop(q, r))) };
+    t.p.then((id) => (t.id = id), (e) => (t.err = e.message));
+    x.takes.push(t);
   }
-  clearInterval(x.lookTimer);
+  leave();
+  if (qs.length > 1) return summary(x);
+  show("work");
+  try {
+    const id = await x.takes[0].p;
+    await refresh();
+    if (document.body.dataset.view === "work") await open(id);
+  } catch (e) {
+    if (document.body.dataset.view === "work") goHome();
+    toast(e.message);
+  }
+}
+function studio(x) {
+  show("studio");
+  document.querySelector(".frame").className = `frame${x.cam ? "" : " sound"}`;
+  $("hide").textContent = "Hide my video";
+  $("hide").hidden = $("recal").hidden = !x.cam;
+  $("reticle").classList.toggle("off", !x.cam || !$("reticleon").checked);
+  $("live").srcObject = x.stream;
+  $("live").play().catch(() => {});
+  meters(x);
+  look(x, x.cam);
+  if (x.cam) loadLandmarker().catch((e) => { console.error(e); toast("Eye tracking could not load. Takes will be judged on words and voice."); });
+}
+async function prep(x, q) {
+  const think = secs(q.think, 30), limit = secs(q.limit, 90);
+  $("stagen").textContent = x.qs.length > 1 ? `Question ${two(x.i + 1)} of ${two(x.qs.length)}` : "";
+  $("stageq").textContent = q.text;
+  $("notes").hidden = false;
+  $("plan").hidden = true;
+  tape(limit, 0);
+  const p = (x.prep = { on: true, left: think });
+  if ($("showplan").checked) showPlan(x, q, p);
+  phase("think", "Thinking time");
+  $("clock").textContent = mmss(think);
+  if (x.cam && think < 8) {
+    shutter("wait", "Setting your eye line", "One moment.");
+    $("phase").textContent = "Eye line";
+    await eyeLine(x, p, true).catch((e) => console.error(e));
+    if (!alive(x)) return;
+    $("phase").textContent = "Thinking time";
+  }
   if (think > 0) {
-    $("notes").hidden = true;
-    if ($("showplan").checked) showPlan(x, q);
-    phase("think", "Thinking time");
-    shutter("armed", "Start recording now", "Press to start early.");
-    let left = think;
-    $("clock").textContent = mmss(left);
+    shutter("armed", "Start recording now", "Recording starts at 0:00. Press to start now.");
     const pressed = press(x);
-    x.clockTimer = setInterval(() => { $("clock").textContent = mmss(--left); if (left <= 0) x.next?.(); }, 1000);
+    x.clockTimer = setInterval(() => { $("clock").textContent = mmss(Math.max(0, --p.left)); if (p.left <= 0) x.next?.(); }, 1000);
+    if (x.cam) eyeLine(x, p).catch((e) => console.error(e));
     await pressed;
     clearInterval(x.clockTimer);
-    if (!alive(x)) return;
   }
-  $("plan").hidden = true;
-  record(x, cam, limit);
+  p.on = false;
+  $("dot").hidden = true;
+  cue("");
 }
-async function showPlan(x, q) {
+async function showPlan(x, q, p) {
   const o = await api("/api/outline", q).catch(() => null);
-  if (!o || !alive(x) || $("studio").dataset.phase === "rec") return;
+  if (!o || !alive(x) || !p.on) return;
   const item = (a, b) => h("li", {}, h("div", {}, h("b", {}, a), b && h("span", {}, b)));
   $("plan").replaceChildren(h("h2", {}, o.label.replace(/ \([^)]*\)/g, "")), h("span", { class: "mono" }, `Tests ${o.competency}`),
     h("ol", {}, ...(o.parts.length > 1 ? o.parts.map((p) => item(p, "")) : []), ...o.elements.map((e) => item(e.name[0].toUpperCase() + e.name.slice(1), e.prompt))));
   $("plan").hidden = false;
 }
-function record(x, cam, limit) {
-  const kinds = cam ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"] : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
-  const mime = kinds.find((m) => MediaRecorder.isTypeSupported(m));
-  const chunks = [], samples = [];
-  const rec = (x.rec = new MediaRecorder(x.stream, { mimeType: mime, videoBitsPerSecond: 1_200_000, audioBitsPerSecond: 96_000 }));
-  let started = false;
-  const stop = () => rec.state !== "inactive" && rec.stop();
-  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  rec.onerror = (e) => toast(`Recording problem: ${e.error?.message || "unknown"}`);
-  rec.onstart = () => {
-    started = true;
-    const t0 = performance.now();
-    phase("rec", "Recording");
-    shutter("rec", "Finish", "Press to finish.");
-    x.next = () => { x.next = null; stop(); };
-    const tick = () => {
-      const t = (performance.now() - t0) / 1000;
-      $("clock").textContent = mmss(Math.max(0, Math.ceil(limit - t)));
-      tape(limit, t);
-      if (t >= limit) stop();
+/* Resolves with the recording when it stops, or null when it could not start. */
+function record(x, limit) {
+  return new Promise((done) => {
+    const cam = x.cam, cal = calib;
+    const kinds = cam ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"] : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+    const mime = kinds.find((m) => MediaRecorder.isTypeSupported(m));
+    const chunks = [], samples = [];
+    const rec = (x.rec = new MediaRecorder(x.stream, { mimeType: mime, videoBitsPerSecond: 1_200_000, audioBitsPerSecond: 96_000 }));
+    let started = false;
+    const end = () => rec.state !== "inactive" && rec.stop();
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onerror = (e) => toast(`Recording problem: ${e.error?.message || "unknown"}`);
+    rec.onstart = () => {
+      started = true;
+      const t0 = performance.now();
+      $("notes").hidden = $("plan").hidden = true;
+      phase("rec", "Recording");
+      shutter("rec", "Finish", `Press to finish. Stops by itself at 0:00.`);
+      x.next = () => { x.next = null; end(); };
+      const tick = () => {
+        const t = (performance.now() - t0) / 1000;
+        $("clock").textContent = mmss(Math.max(0, Math.ceil(limit - t)));
+        tape(limit, t);
+        if (t >= limit) end();
+      };
+      tick();
+      x.clockTimer = setInterval(tick, 100);
+      if (cam && landmarker) x.faceTimer = setInterval(() => {
+        try { samples.push({ t: Math.round(performance.now() - t0) / 1000, ...readFace($("live")) }); } catch (e) { console.error(e); }
+      }, 66);
     };
-    tick();
-    x.clockTimer = setInterval(tick, 100);
-    if (cam && landmarker) x.faceTimer = setInterval(() => {
-      try { samples.push({ t: Math.round(performance.now() - t0) / 1000, ...readFace($("live")) }); } catch (e) { console.error(e); }
-    }, 66);
-  };
-  rec.onstop = async () => {
-    cleanup(x);
-    show("work");
-    try {
-      const blob = new Blob(chunks, { type: mime }), fd = new FormData();
-      fd.append("video", blob, "take");
-      fd.append("audio", await toWav(blob), "take.wav");
-      fd.append("meta", JSON.stringify({ question: x.q, face: samples.length ? { calib, samples } : null }));
-      const { id } = await api("/api/analyze", fd);
-      se = null;
-      await refresh();
-      await open(id);
-    } catch (e) {
-      se = null;
-      goHome();
-      toast(e.message);
-    }
-  };
-  rec.start(1000);
-  shutter("wait", "Starting", "");
-  setTimeout(() => {
-    if (!alive(x) || started) return;
-    leave();
-    goHome();
-    toast("The microphone is sending no sound. Check it is plugged in, unmuted and chosen in the browser.");
-  }, 4000);
+    rec.onstop = () => {
+      clearInterval(x.clockTimer);
+      clearInterval(x.faceTimer);
+      x.rec = x.next = null;
+      done({ chunks, mime, samples, cal });
+    };
+    rec.start(1000);
+    shutter("wait", "Starting", "");
+    setTimeout(() => {
+      if (!alive(x) || started) return;
+      stop();
+      toast("The microphone is sending no sound. Check it is plugged in, unmuted and chosen in the browser.");
+      done(null);
+    }, 4000);
+  });
+}
+async function develop(q, { chunks, mime, samples, cal }) {
+  const blob = new Blob(chunks, { type: mime }), fd = new FormData();
+  fd.append("video", blob, "take");
+  fd.append("audio", await toWav(blob), "take.wav");
+  fd.append("meta", JSON.stringify({ question: q, face: samples.length ? { calib: cal, samples } : null }));
+  return (await api("/api/analyze", fd)).id;
+}
+/* After a session: every take, each opening as soon as it has developed. */
+function summary(x) {
+  closeReview();
+  lastSession = x;
+  show("summary");
+  const left = h("span", {});
+  const count = () => { const n = x.takes.filter((t) => !t.id && !t.err).length; left.textContent = n ? `${n} developing` : "All developed"; };
+  const rows = x.takes.map((t, i) => {
+    const r = row(i + 1, t.q.text, [t.q.company, t.q.role].filter(Boolean).join(" / "), null,
+      () => (t.id ? open(t.id) : toast(t.err || "Still developing. Open it in a moment.")));
+    const draw = () => {
+      const a = t.id && state.attempts.find((a) => a.id === t.id);
+      r.lastChild.replaceChildren(...(t.err ? [h("span", { class: "mono" }, "Could not develop")] : a ? [h("span", { class: "score" }, String(a.overall)), h("span", { class: "go-arrow" }, "↗")]
+        : [h("span", { class: "mono" }, "Developing")]));
+      count();
+    };
+    draw();
+    t.p.then(() => refresh()).catch((e) => toast(e.message)).then(() => lastSession === x && draw());
+    return r;
+  });
+  $("summary").replaceChildren(
+    h("div", { class: "slate mono" }, h("div", {}, h("span", {}, "Session"), h("span", {}, `${x.takes.length} of ${x.qs.length} answered`), left),
+      h("div", {}, h("button", { type: "button", class: "link mono", onclick: () => enter(x.qs) }, "Run it again ↗"))),
+    h("div", { class: "top" }, h("h1", {}, x.takes.length < x.qs.length ? "Session stopped." : "Session done.")),
+    h("div", { class: "rows" }, rows));
 }
 /* The browser decodes its own recording, so the app needs no media codecs. */
 async function toWav(blob) {
@@ -565,10 +675,11 @@ function render(d) {
       r.value == null ? h("span", { class: "seg" }) : seg(r.value), h("span", { class: "v" }, r.value == null ? "–" : String(r.value)), h("span", { class: "mono why" }, r.note))))));
 
   $("review").replaceChildren(
-    h("div", { class: "slate mono" }, h("div", {}, h("span", {}, `Take ${two(nth + 1)}`), q.company && h("span", {}, q.company), h("span", {}, short(q.kind)), h("span", {}, when(rep.created))),
-      h("div", {}, h("button", { type: "button", class: "link mono", onclick: () => { fill(q); enter(q); } }, "Take it again ↗"),
+    h("div", { class: "slate mono" }, h("div", {}, h("span", {}, `Take ${two(nth + 1)}`), h("span", { id: "slateco", hidden: !q.company }, q.company), h("span", {}, short(q.kind)), h("span", {}, when(rep.created))),
+      h("div", {}, lastSession?.takes.some((t) => t.id === id) && h("button", { type: "button", class: "link mono", onclick: () => summary(lastSession) }, "Session ↗"),
+        h("button", { type: "button", class: "link mono", onclick: () => enter(current.report.question) }, "Take it again ↗"),
         twice("Delete", async () => { try { await api(`/api/attempts/${id}`, undefined, "DELETE"); goHome(); } catch (e) { toast(e.message); } }, "link mono"))),
-    h("div", { class: "top" }, h("div", {}, h("h1", {}, sum.headline), h("p", { class: "quiet", style: "margin:18px 0 0;max-width:62ch" }, q.text)),
+    h("div", { class: "top" }, h("div", {}, h("h1", {}, sum.headline), h("p", { class: "quiet", style: "margin:18px 0 0;max-width:62ch" }, q.text), context(d)),
       h("div", { class: "total" }, h("span", { class: "score" }, String(sum.overall)),
         h("span", { class: "mono" }, sum.provisional ? ["Provisional, content not marked. ", h("button", { type: "button", class: "link", onclick: () => $("marking").scrollIntoView({ behavior: "smooth", block: "center" }) }, "Mark it ", h("i", {}, "↓"))] : "Content, words and delivery"),
         prev && h("span", { class: "mono", style: "margin-top:2px" }, sum.overall === prev.overall ? "Same as last take" : `${sum.overall > prev.overall ? "Up" : "Down"} ${Math.abs(sum.overall - prev.overall)} on last take`))),
@@ -584,6 +695,27 @@ function render(d) {
     fold(3, "Pitch and pace", pitch(sp, dur, seek)),
     fold(4, "All measurements", facts(rep),
       h("p", { class: "quiet", style: "max-width:70ch" }, `These are practice scores, not any employer's. HireVue says its AI scores only the transcript; delivery counts when a person watches. ${fc?.calib_warning || ""}`)));
+}
+
+/* Company and role, added or corrected after the take. Marking sends whatever is saved here. */
+function context(d) {
+  const q = d.report.question;
+  const field = (k, label, n) => h("label", {}, h("span", { class: "mono" }, label), h("input", { name: k, maxlength: n, value: q[k] || "", placeholder: "Add for marking",
+    list: k === "company" ? "companies" : null, onkeydown: (e) => e.key === "Enter" && e.target.blur(), onchange: (e) => saveContext(d.id, k, e.target.value) }));
+  return h("div", { class: "fields ctx" }, field("company", "Company", 80), field("role", "Role", 120));
+}
+async function saveContext(id, k, v) {
+  try {
+    await api(`/api/attempts/${id}/question`, { [k]: v });
+    const n = await api(`/api/attempts/${id}`);
+    if (current?.id !== id) return;
+    Object.assign(current, n);
+    const co = n.report.question.company;
+    $("slateco").textContent = co;
+    $("slateco").hidden = !co;
+    refresh().catch(() => {});
+    toast(`${k === "company" ? "Company" : "Role"} saved. Marking will include it.`);
+  } catch (e) { toast(e.message); }
 }
 
 /* ---------- marking: copy to any AI chat, paste the reply back ---------- */
@@ -736,6 +868,8 @@ document.addEventListener("keydown", (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   const view = document.body.dataset.view, onButton = e.target.tagName === "BUTTON";
   if (view === "studio" && e.key === "Escape") return $("cancel").click();
+  if (view === "access" && e.key === "Escape") return $("accessback").click();
+  if (view === "access" && e.key === " " && !onButton) { e.preventDefault(); $("allow").click(); }
   if (view === "studio" && e.key === " " && !onButton) { e.preventDefault(); $("shutter").click(); }
   if (view === "review" && player) {
     if (e.key === " " && !onButton) { e.preventDefault(); player.toggle(); }

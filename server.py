@@ -93,6 +93,10 @@ async def review(req):
     return JSONResponse(run(service.review, req.path_params["aid"], await body(req)))
 
 
+async def context(req):
+    return JSONResponse(run(service.context, req.path_params["aid"], await body(req)))
+
+
 async def media(req):
     for f in run(service.folder, req.path_params["aid"]).glob("video.*"):
         return FileResponse(f, media_type="video/mp4" if f.suffix == ".mp4" else "video/webm")
@@ -134,7 +138,8 @@ class SameOrigin:
 app = Starlette(routes=[
     Route("/api/state", state), Route("/api/questions", questions, methods=["POST", "DELETE"]),
     Route("/api/outline", outline, methods=["POST"]), Route("/api/analyze", take, methods=["POST"]),
-    Route("/api/attempts/{aid}", attempt, methods=["GET", "DELETE"]), Route("/api/attempts/{aid}/review", review, methods=["POST"]), Route("/media/{aid}", media),
+    Route("/api/attempts/{aid}", attempt, methods=["GET", "DELETE"]), Route("/api/attempts/{aid}/review", review, methods=["POST"]),
+    Route("/api/attempts/{aid}/question", context, methods=["POST"]), Route("/media/{aid}", media),
     Route("/api/emotion", emotion, methods=["GET", "POST"]),
     Mount("/", StaticFiles(directory=paths.RES / "static", html=True)),
 ], middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"]), Middleware(SameOrigin)],
