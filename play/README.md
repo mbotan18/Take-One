@@ -70,7 +70,7 @@ can ask Google to reset it.
 ### 5. Store listing and App content
 
 Paste the files in `listing/en-US/`, upload the graphics and screenshots, and fill in the forms from
-`data-safety.md`. Replace `CONTACT_LINK` in `PRIVACY.md` and push it, so the privacy policy URL works.
+`data-safety.md`. Push the repository first, so the privacy policy URL works.
 
 ### 6. Closed test: 12 testers for 14 days
 

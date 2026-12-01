@@ -26,7 +26,7 @@ Before each release, confirm these still hold:
 
 | Item | Answer |
 |---|---|
-| Privacy policy | The URL of `PRIVACY.md` on GitHub, for example `https://github.com/OWNER/take-one/blob/main/PRIVACY.md`. Replace `CONTACT_LINK` in it first. The app also shows the same policy under Privacy. |
+| Privacy policy | The URL of `PRIVACY.md` on GitHub, for example `https://github.com/OWNER/take-one/blob/main/PRIVACY.md`. The app also shows the same policy under Privacy. |
 | Ads | No ads |
 | App access | All functionality is available without special access (no login) |
 | Content rating (IARC questionnaire) | Category: Utility, Productivity, Communication or Other. Answer No to violence, sexuality, language, controlled substances, gambling, user-to-user interaction, sharing location and digital purchases. Expect Everyone / PEGI 3. |

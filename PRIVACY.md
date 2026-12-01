@@ -43,4 +43,5 @@ If this policy changes, the new version will be published here with a new date.
 
 ## Contact
 
-Questions about this policy: open an issue on the project's GitHub page, CONTACT_LINK.
+Questions about this policy: open an issue in Take One's GitHub repository, the same place the app is published
+(the Issues tab).
