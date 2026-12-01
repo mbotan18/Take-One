@@ -102,9 +102,9 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
-    /** Back leaves the recording room or a result, as the page's own Leave and Take One buttons do. */
+    /** Back leaves the recording room, the camera step or a result, as the page's own Leave, Back and Take One buttons do. */
     void back() {
-        web.evaluateJavascript("(() => { const v = document.body.dataset.view, b = document.getElementById(v === 'studio' ? 'cancel' : 'home');"
+        web.evaluateJavascript("(() => { const v = document.body.dataset.view, b = document.getElementById(v === 'studio' ? 'cancel' : v === 'access' ? 'accessback' : 'home');"
                 + " if (!v) { history.back(); return true; } if (v === 'desk' || !b) return false; b.click(); return true; })()", handled -> {
             if (!"true".equals(handled)) finish();
         });

@@ -10,3 +10,5 @@ __pycache__/
 *.part
 .claude/launch.json
 .claude/settings.local.json
+# Local test rigs for on-device tests
+static/_t/

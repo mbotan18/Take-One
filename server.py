@@ -94,6 +94,7 @@ async def review(req):
 
 
 async def context(req):
+    """Company and role can be added after the take, so marking still gets them."""
     return JSONResponse(run(service.context, req.path_params["aid"], await body(req)))
 
 
