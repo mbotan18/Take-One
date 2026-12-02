@@ -17,7 +17,7 @@ little while to analyse. Android 8 or later with an up-to-date Android System We
 Nothing to install. It opens in your browser and works offline. Windows may warn that the app is from an unknown
 publisher, because it is not signed: choose More info, then Run anyway. Use a recent Chrome or Edge.
 
-**Mac (macOS 13 or later):** paste this into Terminal. It picks the right app for your Mac, downloads it from
+**Mac (macOS 14 or later):** paste this into Terminal. It picks the right app for your Mac, downloads it from
 [Releases](../../releases), puts it in Applications and opens it. Run it again later to update.
 
 ```

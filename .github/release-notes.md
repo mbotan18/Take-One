@@ -3,7 +3,7 @@ Practise recorded video interviews. Everything runs on your own computer or phon
 **Windows:** download `TakeOne-windows.zip`, unzip it and double-click `TakeOne.exe`. If Windows warns about an
 unknown publisher, choose More info, then Run anyway.
 
-**Mac (macOS 13 or later):** the quickest way is to paste this into Terminal. It picks the right app for your Mac,
+**Mac (macOS 14 or later):** the quickest way is to paste this into Terminal. It picks the right app for your Mac,
 puts it in Applications and opens it:
 
 ```
