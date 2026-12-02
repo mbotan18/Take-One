@@ -3,6 +3,7 @@ import mimetypes
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -15,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import FileResponse, JSONResponse
+from starlette.responses import FileResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -32,6 +33,9 @@ ORIGINS = {f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"}
 URL = f"http://localhost:{PORT}"
 VIDEO = {"video/mp4": ".mp4", "audio/mp4": ".mp4"}
 busy = threading.Lock()
+# The Mac app has no window to close, so its server stops once no page has called for this many seconds (0: never).
+IDLE = float(os.environ.get("TAKEONE_IDLE_EXIT") or (600 if paths.MAC_APP else 0))
+seen = [time.monotonic()]
 
 
 async def body(req):
@@ -110,6 +114,11 @@ async def emotion(req):
     return JSONResponse(setup_models.emotion_status())
 
 
+async def alive(req):
+    """The page calls this every minute while it is open, so the Mac app's server keeps running."""
+    return Response(status_code=204)
+
+
 async def failed(req, exc):
     return JSONResponse({"detail": exc.detail}, exc.status_code)
 
@@ -123,6 +132,7 @@ class SameOrigin:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        seen[0] = time.monotonic()
         origin = dict(scope["headers"]).get(b"origin", b"").decode("latin-1")
         if scope["method"] not in ("GET", "HEAD") and origin not in ORIGINS:
             return await JSONResponse({"detail": "cross-site request blocked"}, 403)(scope, receive, send)
@@ -141,7 +151,7 @@ app = Starlette(routes=[
     Route("/api/outline", outline, methods=["POST"]), Route("/api/analyze", take, methods=["POST"]),
     Route("/api/attempts/{aid}", attempt, methods=["GET", "DELETE"]), Route("/api/attempts/{aid}/review", review, methods=["POST"]),
     Route("/api/attempts/{aid}/question", context, methods=["POST"]), Route("/media/{aid}", media),
-    Route("/api/emotion", emotion, methods=["GET", "POST"]),
+    Route("/api/emotion", emotion, methods=["GET", "POST"]), Route("/api/alive", alive),
     Mount("/", StaticFiles(directory=paths.RES / "static", html=True)),
 ], middleware=[Middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"]), Middleware(SameOrigin)],
     exception_handlers={HTTPException: failed})
@@ -153,26 +163,68 @@ def listening():
         return s.connect_ex(("127.0.0.1", PORT)) == 0
 
 
+def show():
+    if sys.platform == "darwin":
+        # Safari has not been tested, so use Chrome or Edge when installed. `open` needs no extra permission.
+        for name in ("Google Chrome", "Microsoft Edge"):
+            if subprocess.run(["open", "-a", name, URL], capture_output=True).returncode == 0:
+                return
+    webbrowser.open(URL)
+
+
 def open_when_ready():
     for _ in range(300):
         if listening():
-            return webbrowser.open(URL)
+            return show()
         time.sleep(0.1)
+
+
+def launch():
+    """The Mac app has no window. Opening it starts the server in the background unless it is already running, shows
+    the page and quits, so opening it again always brings the page back. The server stops by itself (IDLE)."""
+    if not listening():
+        paths.HOME.mkdir(parents=True, exist_ok=True)
+        with open(paths.HOME / "takeone.log", "wb") as log:
+            subprocess.Popen([sys.executable, *([] if paths.FROZEN else [__file__]), "--serve"], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+        for _ in range(600):
+            if listening():
+                break
+            time.sleep(0.1)
+    if "--no-open" not in sys.argv:
+        show()
+
+
+def serve():
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, log_level="warning"))
+
+    def watch():
+        while not server.should_exit:
+            time.sleep(min(15, IDLE / 3))
+            if time.monotonic() - seen[0] > IDLE and not busy.locked():
+                server.should_exit = True
+
+    if IDLE:
+        threading.Thread(target=watch, daemon=True).start()
+    server.run()
 
 
 def main():
     if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):  # TakeOne.exe list | show | review ...
         import claude_tool
         return claude_tool.main()
+    if paths.MAC_APP and "--serve" not in sys.argv:
+        return launch()
     if listening():  # already running: just show it
         if "--no-open" not in sys.argv:
-            webbrowser.open(URL)
+            show()
         return
     threading.Thread(target=analyze.whisper, daemon=True).start()
-    if "--no-open" not in sys.argv:
+    if "--no-open" not in sys.argv and "--serve" not in sys.argv:
         threading.Thread(target=open_when_ready, daemon=True).start()
-    print(f"Take One is running at {URL}\nClose this window to stop it.", flush=True)
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    stop = f"It stops by itself {IDLE / 60:.0f} minutes after you close the page." if IDLE else "Close this window to stop it."
+    print(f"Take One is running at {URL}\n{stop}", flush=True)
+    serve()
 
 
 if __name__ == "__main__":

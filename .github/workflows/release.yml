@@ -1,5 +1,5 @@
-# Builds the release files: the Windows zip, and the Android APK (for GitHub) and AAB (for Google Play).
-# Push a tag such as v1.0.0 (it must match VERSION) to get a draft GitHub release with the zip and the APK attached.
+# Builds the release files: the Windows zip, the Mac zip, and the Android APK (for GitHub) and AAB (for Google Play).
+# Push a tag such as v1.0.0 (it must match VERSION) to get a draft GitHub release with the zips and the APK attached.
 # Run it by hand from the Actions tab to just build and download the files.
 name: release
 
@@ -64,6 +64,66 @@ jobs:
           name: windows
           path: dist/TakeOne-windows.zip
 
+  mac:
+    needs: version
+    runs-on: macos-14  # Apple Silicon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          python -m pip install --disable-pip-version-check --no-deps -r requirements.txt
+          python -m pip install --disable-pip-version-check pyinstaller==6.22.3
+      - name: Fetch face tracking files
+        run: python setup_models.py
+      - name: Make the int8 speech model
+        # As for Windows: if converting fails, the build keeps the larger float16 model.
+        run: |
+          if python -m venv conv \
+            && conv/bin/python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==4.46.3 torch==2.5.1 \
+            && conv/bin/ct2-transformers-converter --model openai/whisper-base.en --output_dir models/whisper-int8 --quantization int8 --copy_files tokenizer.json preprocessor_config.json
+          then
+            echo "MODEL=models/whisper-int8" >> "$GITHUB_ENV"
+          else
+            echo "::warning::int8 conversion failed, so the zip has the larger float16 model"
+            echo "MODEL=models/whisper-base.en" >> "$GITHUB_ENV"
+          fi
+      - name: Build
+        run: ./build_mac.sh python "$MODEL"
+      - name: Check the app
+        # Opens the built app the way Finder would (without the browser), answers one spoken question through it,
+        # then checks the background server stops by itself once nothing calls it.
+        run: |
+          BIN="dist/Take One.app/Contents/MacOS/TakeOne"
+          export TAKEONE_HOME="$RUNNER_TEMP/home" TAKEONE_PORT=8799 TAKEONE_IDLE_EXIT=60
+          U=http://localhost:8799
+          "$BIN" --no-open
+          curl -fsS "$U/api/state" > /dev/null
+          say -o "$RUNNER_TEMP/a.aiff" "In my last job I led a team of four through a product launch. The deadline moved forward by two weeks, so I split the work, cut two features, and we shipped on time with no serious bugs."
+          afconvert -f WAVE -d LEI16@16000 -c 1 "$RUNNER_TEMP/a.aiff" "$RUNNER_TEMP/a.wav"
+          id=$(curl -fsS -H "Origin: $U" --form-string 'meta={"question": {"text": "Tell me about a time you led a team."}}' \
+            -F "audio=@$RUNNER_TEMP/a.wav;type=audio/wav" -F "video=@$RUNNER_TEMP/a.wav;type=audio/webm" "$U/api/analyze" \
+            | python -c 'import json, sys; print(json.load(sys.stdin)["id"])')
+          curl -fsS "$U/api/attempts/$id" | python -c '
+          import json, sys
+          r = json.load(sys.stdin)["report"]
+          words = " ".join(w["w"] for w in r["speech"]["words"]).lower()
+          print("Heard:", words)
+          print("Scores:", r["scores"]["delivery"], r["scores"]["prose"])
+          assert r["speech"]["word_count"] > 20 and "team" in words, "speech recognition did not hear the answer"
+          '
+          curl -fsS -X DELETE -H "Origin: $U" "$U/api/attempts/$id" > /dev/null
+          for i in $(seq 1 150); do nc -z localhost 8799 2> /dev/null || break; sleep 1; done
+          if nc -z localhost 8799 2> /dev/null; then echo "::error::The server did not stop by itself"; exit 1; fi
+          echo "Stopped by itself after about $i s"
+          echo "--- log"; cat "$TAKEONE_HOME/takeone.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/TakeOne-mac.zip
+
   android:
     needs: version
     runs-on: ubuntu-latest
@@ -113,11 +173,16 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [version, windows, android]
+    needs: [version, windows, mac, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/release-notes.md
+          sparse-checkout-cone-mode: false
+          path: repo
       - uses: actions/download-artifact@v4
       - name: Draft release
         env:
@@ -125,5 +190,4 @@ jobs:
         # The AAB is for Google Play only, so it stays a workflow artifact and is not attached here.
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Take One ${{ needs.version.outputs.version }}" \
-            --notes "Windows: download TakeOne-windows.zip, unzip it and run TakeOne.exe. Android: install the APK, or get Take One from Google Play." \
-            windows/TakeOne-windows.zip android/*.apk
+            --notes-file repo/.github/release-notes.md windows/TakeOne-windows.zip mac/TakeOne-mac.zip android/*.apk

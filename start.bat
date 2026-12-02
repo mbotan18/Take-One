@@ -10,7 +10,7 @@ echo ok> ".venv\.ready"
 ".venv\Scripts\python" server.py %*
 exit /b
 :nopython
-echo Python 3.10 to 3.13 is needed: https://www.python.org/downloads/
+echo Python 3.11 to 3.13 is needed: https://www.python.org/downloads/
 pause
 exit /b 1
 :failed

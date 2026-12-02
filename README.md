@@ -17,10 +17,23 @@ little while to analyse. Android 8 or later with an up-to-date Android System We
 Nothing to install. It opens in your browser and works offline. Windows may warn that the app is from an unknown
 publisher, because it is not signed: choose More info, then Run anyway. Use a recent Chrome or Edge.
 
-**Mac, Linux, or from source:** you need Python 3.10 to 3.13. Download this repository, then run `./start.sh`, or
-`start.bat` on Windows. The first run downloads about 160 MB of models. Mac and Linux have not been tested yet.
+**Mac (Apple Silicon, M1 or newer):** paste this into Terminal. It downloads Take One from
+[Releases](../../releases), puts it in Applications and opens it. Run it again later to update.
 
-**Building the apps:** `build.ps1` makes the Windows zip. For Android, run `python setup_models.py --phone` once,
+```
+curl -fsSL https://raw.githubusercontent.com/mbotan18/Take-One/main/install-mac.sh | sh
+```
+
+Or download `TakeOne-mac.zip` from [Releases](../../releases), unzip it and move Take One to Applications. The app is not
+signed by Apple, so the first time you open it macOS says it cannot check it: choose Done, then in System Settings,
+Privacy & Security, choose Open Anyway next to Take One. You only do this once. Take One opens in your browser and has
+no window of its own; it stops by itself 10 minutes after you close the page. Use a recent Chrome or Edge: Safari has
+not been tested.
+
+**Linux, or from source:** you need Python 3.11 to 3.13. Download this repository, then run `./start.sh`, or
+`start.bat` on Windows. The first run downloads about 160 MB of models. Linux has not been tested yet.
+
+**Building the apps:** `build.ps1` makes the Windows zip and `build_mac.sh` the Mac zip, on a Mac. For Android, run `python setup_models.py --phone` once,
 then `./gradlew bundleRelease assembleRelease` in `android/`. `python android/serve.py` previews the phone app in a desktop
 browser. [play/README.md](play/README.md) covers signing and publishing. The version number is in `VERSION`.
 
@@ -42,7 +55,7 @@ No key and no setup:
 
 1. On a result, press ChatGPT, Gemini or Claude. The take is copied as one short page and the chat opens.
 2. Paste and send.
-3. Copy the whole reply and press Ctrl V back in Take One. The marks, fixes and checked claims fill in.
+3. Copy the whole reply and press Ctrl V (Cmd V on a Mac) back in Take One. The marks, fixes and checked claims fill in.
 
 Or save the page as a `.md` file and attach it. On Android, press Paste reply instead of Ctrl V. If you use Claude Code, open the Take One folder and say "Review my latest
 answer" or "Research Acme for my interview".
@@ -57,7 +70,9 @@ do not say what they claim.
 - Eye contact is measured against a quick calibration in your first thinking time, kept while you sit in the same place. A narrow teleprompter right beside the lens is not caught.
 - Speech recognition is English only, and can mishear names and figures.
 - Vocal emotion is an optional 610 MB add-on under Options. Its licence allows non-commercial use only.
-- On a computer your takes are in the `data` folder. Delete the folder to delete them. On Android, delete a take from
+- On a computer your takes are in the `data` folder, next to `TakeOne.exe` or in your copy of this repository. The Mac
+  app keeps them in `~/Library/Application Support/Take One/data` (in Finder, Go, Go to Folder). Delete the folder to
+  delete them. On Android, delete a take from
   its results page, or uninstall the app.
 - The Android app has no vocal emotion add-on, and its speech recognition picks the likeliest words one at a time, so its
   punctuation, and with it which pauses count as mid-sentence, can differ a little from the desktop's.

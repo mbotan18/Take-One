@@ -8,6 +8,9 @@ export async function api(path, body, method) {
   return phone ? local(path, body, method) : remote(path, body, method);
 }
 
+// The Mac app's server stops once no page has called for a while. This keeps it running while the page is open.
+if (!phone) setInterval(() => fetch("/api/alive", { cache: "no-store" }).catch(() => {}), 60_000);
+
 async function remote(path, body, method) {
   const opts = body === undefined ? { method } : body instanceof FormData ? { method: "POST", body }
     : { method: method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };

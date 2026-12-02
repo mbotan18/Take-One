@@ -11,7 +11,8 @@ The Android app does not have the internet permission, so it cannot send anythin
 ## What the app handles, and where it stays
 
 - **Camera and microphone.** Used only while you record an answer. The video and sound are saved in the app's own
-  private storage on your device (on a computer, in the `data` folder next to the app).
+  private storage on your device (on a computer, in the `data` folder next to the app; on a Mac, in
+  `~/Library/Application Support/Take One/data`).
 - **Analysis.** Speech to text, pauses, pitch, pace and eye contact are worked out on your device. Nothing is uploaded
   to do this.
 - **What you type.** Questions, company and role names, and company notes are stored on your device with your takes.
