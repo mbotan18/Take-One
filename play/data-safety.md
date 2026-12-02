@@ -9,7 +9,7 @@ another company. Data handled on the device alone is neither.
 
 | Question | Answer | Why |
 |---|---|---|
-| Does your app collect or share any of the required user data types? | **No** | Video, audio, transcripts, questions and scores never leave the phone. The manifest has no `INTERNET` permission, so the app cannot send anything. |
+| Does your app collect or share any of the required user data types? | **No** | Video, audio, transcripts, questions and scores are kept on the phone and not transmitted. The manifest has no `INTERNET` permission, so the app cannot send anything. |
 | Is all of the user data collected by your app encrypted in transit? | Not asked once you answer No | |
 | Do you provide a way for users to request that their data is deleted? | Not asked once you answer No | Takes can still be deleted in the app, and uninstalling removes everything. |
 

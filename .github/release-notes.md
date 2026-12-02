@@ -1,4 +1,4 @@
-Practise recorded video interviews. Everything runs on your own computer or phone, and your recordings never leave it.
+Practise for HireVue and other one-way video interviews, so the real interview isn't your first take.
 
 **Windows:** download `TakeOne-windows.zip`, unzip it and double-click `TakeOne.exe`. If Windows warns about an
 unknown publisher, choose More info, then Run anyway.

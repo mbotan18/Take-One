@@ -125,7 +125,7 @@ function read() {
   clearTimeout(readTimer);
   const list = splitList(form.elements.text.value), seq = ++readSeq;
   goLabel(list[0] ? list.length : 1);
-  if (!list[0]) return $("reads").replaceChildren("Any company. Any question type.");
+  if (!list[0]) return $("reads").replaceChildren("Take One works out the question type and the competency it tests.");
   if (list.length > 1) return $("reads").replaceChildren(h("b", {}, `${list.length} questions.`), " Start answers them one after another.");
   readTimer = setTimeout(async () => {
     const o = await api("/api/outline", { ...readForm(), text: list[0] }).catch(() => null);

@@ -5,8 +5,9 @@ source, so you can check everything here in its code.
 
 ## In short
 
-Your recordings stay on your device. Take One has no servers, no accounts, no ads, no analytics and no tracking.
-The Android app does not have the internet permission, so it cannot send anything anywhere.
+Take One saves your recordings, transcripts and scores on your device and does not upload them. It has no user
+accounts, advertising or analytics.
+The Android app does not have the internet permission, so it cannot connect to the internet itself.
 
 ## What the app handles, and where it stays
 

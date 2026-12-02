@@ -1,8 +1,7 @@
 # Take One
 
-Practise recorded video interviews. Answer a question on camera, then see the three things to fix first.
-
-Everything runs on your own computer or phone. Your recordings never leave it.
+Practise for HireVue and other one-way video interviews, so the real interview isn't your first take. Answer a question on camera, then see the three
+things to fix first.
 
 ![Results page](docs/review.png)
 
@@ -55,8 +54,7 @@ role, why you, about you, case and pitch questions. It works for any company. Pa
 
 ## Marking with AI
 
-The scores above cannot tell a good answer from a fluent one. An AI can, and the free ChatGPT, Gemini or Claude is enough.
-No key and no setup:
+The scores above cannot tell a good answer from a fluent one. An AI can, and the free ChatGPT, Gemini or Claude is enough:
 
 1. On a result, press ChatGPT, Gemini or Claude. The take is copied as one short page and the chat opens.
 2. Paste and send.

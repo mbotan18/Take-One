@@ -9,14 +9,13 @@ WHAT IT LOOKS AT
 
 It knows 14 kinds of question, including past experience, situational, technical, risk and ethics, market, why this firm, why you, case and pitch. It works for any company. Paste a whole list of questions to save them at once.
 
-YOUR RECORDINGS STAY ON YOUR PHONE
-• Speech recognition and scoring run on the phone itself.
-• The app has no internet permission, so it cannot send anything anywhere.
-• No account, no ads, no analytics, no tracking.
+WHERE YOUR TAKES ARE KEPT
+• Recordings, transcripts and scores are saved on the phone, and speech recognition and scoring run there.
+• The app does not have the internet permission.
 • Takes are left out of cloud backups. Delete a take in the app, or uninstall to delete everything.
 
 MARKING WITH AN AI CHAT, IF YOU WANT
-Scores alone cannot tell a good answer from a fluent one. A free AI chat can. On a result, press ChatGPT, Gemini or Claude: Take One copies a short text page with the question and your words, and opens that chat in your browser. Paste it and send, copy the reply, then press Paste reply. The marks, fixes and checked claims fill in. Only the text you paste yourself is sent, under that chat's own privacy rules. Your video, voice and delivery scores never are.
+Scores alone cannot tell a good answer from a fluent one. A free AI chat can. On a result, press ChatGPT, Gemini or Claude: Take One copies a short text page with the question and your words, and opens that chat in your browser. Paste it and send, copy the reply, then press Paste reply. The marks, fixes and checked claims fill in. Only the text you paste yourself is sent, under that chat's own privacy rules. Your video, voice and delivery scores are not included.
 
 GOOD TO KNOW
 • These are practice scores with hand-set thresholds, not any employer's.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Take One</title>
-<meta name="description" content="Practise recorded interviews. Private, on your own computer.">
+<meta name="description" content="Practise HireVue and other one-way video interviews, and see what to fix before the real one.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23F7F5F0'/><circle cx='8' cy='8' r='6' fill='none' stroke='%231C1B19' stroke-width='1.5'/><circle cx='8' cy='8' r='3' fill='%23C85A32'/></svg>">
 <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -14,7 +14,7 @@
 
 <header class="bar">
   <button id="home" class="mark">Take One</button>
-  <span class="mono quiet">Runs on this device. Recordings never leave it.</span>
+  <span class="mono quiet">So the real interview isn't your first take.</span>
 </header>
 
 <main id="desk" class="view grid">
@@ -23,7 +23,7 @@
     <form id="form" autocomplete="off">
       <label class="sr" for="text">Interview question</label>
       <textarea id="text" name="text" rows="3" required maxlength="6000" placeholder="Type a question, or paste a list to answer in one go"></textarea>
-      <p id="reads" class="mono reads" aria-live="polite">Any company. Any question type.</p>
+      <p id="reads" class="mono reads" aria-live="polite">Take One works out the question type and the competency it tests.</p>
       <div class="fields">
         <label><span class="mono">Company</span><input name="company" maxlength="80" list="companies" placeholder="Optional"><datalist id="companies"></datalist></label>
         <label><span class="mono">Role</span><input name="role" maxlength="120" placeholder="Optional"></label>
@@ -64,7 +64,7 @@
 <main id="access" class="view" hidden><div class="develop">
   <span class="mono">Before your first take</span>
   <h1>Camera and microphone</h1>
-  <p class="quiet">Take One records on this device and nothing leaves it. Your browser asks once, then every take starts straight away.</p>
+  <p class="quiet">Your browser asks once. After that, every take starts straight away.</p>
   <p id="accessmsg" class="replymsg" role="alert" hidden></p>
   <div class="go"><button id="allow" class="shutter" aria-label="Allow camera and microphone"><span class="led"></span><span class="cap"></span></button>
     <div><strong>Allow and start</strong><span class="quiet">Thinking time begins straight after.</span></div></div>
