@@ -17,7 +17,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - id: v
         run: |
           v=$(tr -d '[:space:]' < VERSION)
@@ -30,8 +30,8 @@ jobs:
     needs: version
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Install
@@ -46,7 +46,7 @@ jobs:
         run: |
           try {
             python -m venv conv
-            conv\Scripts\python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==4.46.3 torch==2.5.1 --extra-index-url https://download.pytorch.org/whl/cpu
+            conv\Scripts\python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==5.24.1 torch==2.15.0 --extra-index-url https://download.pytorch.org/whl/cpu
             if ($LASTEXITCODE) { throw "pip failed" }
             conv\Scripts\ct2-transformers-converter --model openai/whisper-base.en --output_dir models\whisper-int8 --quantization int8 --copy_files tokenizer.json preprocessor_config.json
             if ($LASTEXITCODE) { throw "conversion failed" }
@@ -59,17 +59,17 @@ jobs:
       - name: Build
         shell: pwsh
         run: ./build.ps1 -Python python -Model $env:MODEL
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: windows
           path: dist/TakeOne-windows.zip
 
   mac:
     needs: version
-    runs-on: macos-14  # Apple Silicon
+    runs-on: macos-latest  # Apple Silicon
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Install
@@ -82,7 +82,7 @@ jobs:
         # As for Windows: if converting fails, the build keeps the larger float16 model.
         run: |
           if python -m venv conv \
-            && conv/bin/python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==4.46.3 torch==2.5.1 \
+            && conv/bin/python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==5.24.1 torch==2.15.0 \
             && conv/bin/ct2-transformers-converter --model openai/whisper-base.en --output_dir models/whisper-int8 --quantization int8 --copy_files tokenizer.json preprocessor_config.json
           then
             echo "MODEL=models/whisper-int8" >> "$GITHUB_ENV"
@@ -119,7 +119,7 @@ jobs:
           if nc -z localhost 8799 2> /dev/null; then echo "::error::The server did not stop by itself"; exit 1; fi
           echo "Stopped by itself after about $i s"
           echo "--- log"; cat "$TAKEONE_HOME/takeone.log"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: mac
           path: dist/TakeOne-mac.zip
@@ -128,12 +128,12 @@ jobs:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Fetch the phone engine
@@ -166,7 +166,7 @@ jobs:
           mkdir out
           cp android/app/build/outputs/apk/release/app-release.apk "out/TakeOne-$v-android$tag.apk"
           cp android/app/build/outputs/bundle/release/app-release.aab "out/TakeOne-$v-play$tag.aab"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: android
           path: out/
@@ -178,12 +178,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           sparse-checkout: .github/release-notes.md
           sparse-checkout-cone-mode: false
           path: repo
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
