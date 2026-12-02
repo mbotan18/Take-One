@@ -382,7 +382,8 @@ const media = (cam) => navigator.mediaDevices.getUserMedia({
   audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   video: cam && { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
 });
-const WHY = { NotAllowedError: "The browser is blocking the camera or microphone. Allow both for this page, from the icon at the left of the address bar, then try again.",
+const WHY = { NotAllowedError: "The browser is blocking the camera or microphone. Allow both for this page, from the icon at the left of the address bar, then try again."
+    + (/Mac/.test(navigator.platform) ? " On a Mac, also allow your browser in System Settings, Privacy & Security, Camera and Microphone." : ""),
   NotFoundError: "No camera or microphone was found. Plug one in, or record sound only.",
   NotReadableError: "Another app is using the camera or microphone. Close it, then try again." };
 async function devices(x) {

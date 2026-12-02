@@ -17,18 +17,23 @@ little while to analyse. Android 8 or later with an up-to-date Android System We
 Nothing to install. It opens in your browser and works offline. Windows may warn that the app is from an unknown
 publisher, because it is not signed: choose More info, then Run anyway. Use a recent Chrome or Edge.
 
-**Mac (Apple Silicon, M1 or newer):** paste this into Terminal. It downloads Take One from
+**Mac (macOS 13 or later):** paste this into Terminal. It picks the right app for your Mac, downloads it from
 [Releases](../../releases), puts it in Applications and opens it. Run it again later to update.
 
 ```
 curl -fsSL https://raw.githubusercontent.com/mbotan18/Take-One/main/install-mac.sh | sh
 ```
 
-Or download `TakeOne-mac.zip` from [Releases](../../releases), unzip it and move Take One to Applications. The app is not
-signed by Apple, so the first time you open it macOS says it cannot check it: choose Done, then in System Settings,
-Privacy & Security, choose Open Anyway next to Take One. You only do this once. Take One opens in your browser and has
-no window of its own; it stops by itself 10 minutes after you close the page. Use a recent Chrome or Edge: Safari has
-not been tested.
+Or download the zip yourself from [Releases](../../releases): `TakeOne-mac-apple-silicon.zip` for an M1 or newer
+(Apple menu, About This Mac, Chip), `TakeOne-mac-intel.zip` for an Intel processor. Unzip it and move Take One to
+Applications. The app is not signed by Apple, so the first time you open it macOS says it cannot check it, and on
+macOS 15 Control-click, Open no longer gets past this. Choose Done, then open System Settings, Privacy & Security,
+scroll down and choose Open Anyway next to Take One. You only do this once. Or, in Terminal:
+`xattr -dr com.apple.quarantine "/Applications/Take One.app"`.
+
+Take One opens in your browser and has no window of its own. It stops by itself 10 minutes after you close the page.
+To stop it at once, quit TakeOne in Activity Monitor. Use a recent Chrome or Edge: Safari has not been tested. If the
+browser cannot see your camera, allow it in System Settings, Privacy & Security, Camera (and Microphone).
 
 **Linux, or from source:** you need Python 3.11 to 3.13. Download this repository, then run `./start.sh`, or
 `start.bat` on Windows. The first run downloads about 160 MB of models. Linux has not been tested yet.

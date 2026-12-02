@@ -1,5 +1,7 @@
 """Fetches the open-source models for a source checkout. The packaged app ships with them already inside."""
 import hashlib
+import shutil
+import ssl
 import threading
 import urllib.request
 import zipfile
@@ -39,13 +41,23 @@ EMOTION_BYTES = 609889780
 _job = {"running": False, "error": None}
 
 
+def tls():
+    """python.org's Mac Python has no root certificates until you run its Install Certificates step, so use certifi's."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
 def get(url, dest):
     if dest.exists():
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     print("downloading", dest.name, flush=True)
     part = dest.with_name(dest.name + ".part")
-    urllib.request.urlretrieve(url, part)
+    with urllib.request.urlopen(url, context=tls()) as r, open(part, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
     part.replace(dest)
 
 

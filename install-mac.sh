@@ -4,10 +4,12 @@
 # Files fetched with curl are not marked as downloaded from the internet, so macOS opens the app without asking.
 # Your takes are kept in ~/Library/Application Support/Take One, so updating does not touch them.
 set -eu
-URL=https://github.com/mbotan18/Take-One/releases/latest/download/TakeOne-mac.zip
-
 [ "$(uname -s)" = Darwin ] || { echo "This installer is for macOS."; exit 1; }
-[ "$(uname -m)" = arm64 ] || { echo "Take One for Mac needs Apple Silicon (M1 or newer)."; exit 1; }
+MAJOR=$(sw_vers -productVersion | cut -d. -f1)
+[ "$MAJOR" -ge 13 ] || { echo "Take One needs macOS 13 or later."; exit 1; }
+# Asks the hardware, so an Apple Silicon Mac gets the right app even when Terminal runs under Rosetta.
+if [ "$(sysctl -n hw.optional.arm64 2> /dev/null)" = 1 ]; then CHIP=apple-silicon; else CHIP=intel; fi
+URL=https://github.com/mbotan18/Take-One/releases/latest/download/TakeOne-mac-$CHIP.zip
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT

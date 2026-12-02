@@ -26,8 +26,26 @@ jobs:
             echo "::error::Tag ${GITHUB_REF_NAME} does not match VERSION ($v)"; exit 1
           fi
 
+  model:
+    # The small int8 speech model, made once here (torch has no Intel Mac build) and shared with the Windows and Mac jobs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Convert whisper-base.en to int8
+        run: |
+          python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==5.24.1 torch==2.15.0 --extra-index-url https://download.pytorch.org/whl/cpu
+          ct2-transformers-converter --model openai/whisper-base.en --output_dir whisper-int8 --quantization int8 --copy_files tokenizer.json preprocessor_config.json
+          du -sh whisper-int8
+      - uses: actions/upload-artifact@v6
+        with:
+          name: whisper-int8
+          path: whisper-int8/
+          retention-days: 3
+
   windows:
-    needs: version
+    needs: [version, model]
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -40,33 +58,29 @@ jobs:
           python -m pip install --disable-pip-version-check pyinstaller==6.22.3
       - name: Fetch face tracking files
         run: python setup_models.py
-      - name: Make the int8 speech model
-        shell: pwsh
-        # The same small model the local builds use. If converting fails, the build keeps the larger float16 model.
-        run: |
-          try {
-            python -m venv conv
-            conv\Scripts\python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==5.24.1 torch==2.15.0 --extra-index-url https://download.pytorch.org/whl/cpu
-            if ($LASTEXITCODE) { throw "pip failed" }
-            conv\Scripts\ct2-transformers-converter --model openai/whisper-base.en --output_dir models\whisper-int8 --quantization int8 --copy_files tokenizer.json preprocessor_config.json
-            if ($LASTEXITCODE) { throw "conversion failed" }
-            "MODEL=models\whisper-int8" >> $env:GITHUB_ENV
-          } catch {
-            "::warning::int8 conversion failed ($_), so the zip has the larger float16 model"
-            "MODEL=models\whisper-base.en" >> $env:GITHUB_ENV
-          }
-          exit 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: whisper-int8
+          path: models/whisper-int8
       - name: Build
         shell: pwsh
-        run: ./build.ps1 -Python python -Model $env:MODEL
+        run: ./build.ps1 -Python python -Model models\whisper-int8
       - uses: actions/upload-artifact@v6
         with:
           name: windows
           path: dist/TakeOne-windows.zip
 
   mac:
-    needs: version
-    runs-on: macos-latest  # Apple Silicon
+    needs: [version, model]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15         # Apple Silicon
+            name: apple-silicon
+          - runner: macos-15-intel   # Intel
+            name: intel
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -78,25 +92,18 @@ jobs:
           python -m pip install --disable-pip-version-check pyinstaller==6.22.3
       - name: Fetch face tracking files
         run: python setup_models.py
-      - name: Make the int8 speech model
-        # As for Windows: if converting fails, the build keeps the larger float16 model.
-        run: |
-          if python -m venv conv \
-            && conv/bin/python -m pip install -q --disable-pip-version-check ctranslate2==4.9.1 transformers==5.24.1 torch==2.15.0 \
-            && conv/bin/ct2-transformers-converter --model openai/whisper-base.en --output_dir models/whisper-int8 --quantization int8 --copy_files tokenizer.json preprocessor_config.json
-          then
-            echo "MODEL=models/whisper-int8" >> "$GITHUB_ENV"
-          else
-            echo "::warning::int8 conversion failed, so the zip has the larger float16 model"
-            echo "MODEL=models/whisper-base.en" >> "$GITHUB_ENV"
-          fi
+      - uses: actions/download-artifact@v7
+        with:
+          name: whisper-int8
+          path: models/whisper-int8
       - name: Build
-        run: ./build_mac.sh python "$MODEL"
+        run: ./build_mac.sh python models/whisper-int8
       - name: Check the app
         # Opens the built app the way Finder would (without the browser), answers one spoken question through it,
         # then checks the background server stops by itself once nothing calls it.
         run: |
           BIN="dist/Take One.app/Contents/MacOS/TakeOne"
+          lipo -archs "$BIN"
           export TAKEONE_HOME="$RUNNER_TEMP/home" TAKEONE_PORT=8799 TAKEONE_IDLE_EXIT=60
           U=http://localhost:8799
           "$BIN" --no-open
@@ -121,8 +128,8 @@ jobs:
           echo "--- log"; cat "$TAKEONE_HOME/takeone.log"
       - uses: actions/upload-artifact@v6
         with:
-          name: mac
-          path: dist/TakeOne-mac.zip
+          name: mac-${{ matrix.name }}
+          path: dist/TakeOne-mac-${{ matrix.name }}.zip
 
   android:
     needs: version
@@ -190,4 +197,4 @@ jobs:
         # The AAB is for Google Play only, so it stays a workflow artifact and is not attached here.
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Take One ${{ needs.version.outputs.version }}" \
-            --notes-file repo/.github/release-notes.md windows/TakeOne-windows.zip mac/TakeOne-mac.zip android/*.apk
+            --notes-file repo/.github/release-notes.md windows/TakeOne-windows.zip mac-*/TakeOne-mac-*.zip android/*.apk

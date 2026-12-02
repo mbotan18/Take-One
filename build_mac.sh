@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds dist/TakeOne-mac.zip, "Take One.app" for Apple Silicon Macs. Run it on a Mac, after ./start.sh has run once
+# Builds "Take One.app" for the Mac it runs on: dist/TakeOne-mac-apple-silicon.zip on an M1 or newer, and
+# dist/TakeOne-mac-intel.zip on an Intel Mac. Both need macOS 13 or later. Run it after ./start.sh has run once
 # so the models and face tracking files are present. The release workflow runs it on GitHub's Mac runners.
 # For the smallest download, put an int8 CTranslate2 conversion of whisper-base.en in models/whisper-base.en.
 # Usage: ./build_mac.sh [python] [model folder]
@@ -9,9 +10,10 @@ PY=${1:-.venv/bin/python}
 MODEL=$(cd "${2:-models/whisper-base.en}" && pwd)
 VERSION=$(tr -d '[:space:]' < VERSION)
 APP="dist/Take One.app"
+case $(uname -m) in arm64) ZIP=dist/TakeOne-mac-apple-silicon.zip ;; *) ZIP=dist/TakeOne-mac-intel.zip ;; esac
 
 # The page as the desktop serves it: without the phone engine (static/vendor/engine) or test files.
-rm -rf build/static build/TakeOne.iconset dist/TakeOne.app "$APP" dist/TakeOne-mac.zip
+rm -rf build/static build/TakeOne.iconset dist/TakeOne.app "$APP" "$ZIP"
 mkdir -p build
 rsync -a --exclude /vendor/engine --exclude /_t static/ build/static/
 
@@ -37,6 +39,7 @@ plutil -replace CFBundleDisplayName -string "Take One" "$PLIST"
 plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
 plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
 plutil -replace LSUIElement -bool true "$PLIST"
+plutil -replace LSMinimumSystemVersion -string 13.0 "$PLIST"  # onnxruntime's Mac builds need 13
 plutil -replace NSHumanReadableCopyright -string "MIT licence. Bundled parts keep their own licences, see THIRD_PARTY.md." "$PLIST"
 cp README.md LICENSE THIRD_PARTY.md PRIVACY.md VERSION "$APP/Contents/Resources/"
 
@@ -45,5 +48,5 @@ cp README.md LICENSE THIRD_PARTY.md PRIVACY.md VERSION "$APP/Contents/Resources/
 codesign --force --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 
-ditto -c -k --sequesterRsrc --keepParent "$APP" dist/TakeOne-mac.zip
-echo "Take One $VERSION: $(( $(stat -f %z dist/TakeOne-mac.zip) / 1048576 )) MB"
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP"
+echo "Take One $VERSION, $ZIP: $(( $(stat -f %z "$ZIP") / 1048576 )) MB"
