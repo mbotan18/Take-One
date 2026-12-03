@@ -7,8 +7,7 @@ things to fix first.
 
 ## Get it
 
-**Android:** get Take One from Google Play, or download `TakeOne-<version>-android.apk` from [Releases](../../releases) and
-open it on your phone. Use one source or the other: an APK from GitHub cannot update the Play version, or the reverse.
+**Android:** Take One is coming to Google Play. There is no APK on [Releases](../../releases) yet.
 The app works offline and has no internet permission. Speech recognition runs on the phone, so a long answer takes a
 little while to analyse. Android 8 or later with an up-to-date Android System WebView.
 
