@@ -72,4 +72,4 @@ Privacy policy of the chat applies to pasted texts. Make sure to check a source 
 
 MIT, see [LICENSE](LICENSE). Bundled parts keep their own licences, see [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Take One is independent and is not affiliated with or endorsed by HireVue or Anthropic.
+Not affiliated with Hirevue
